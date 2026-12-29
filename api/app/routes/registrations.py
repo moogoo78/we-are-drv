@@ -63,6 +63,15 @@ def _in_register_window(batch):
     return (not start or today >= start) and (not end or today <= end)
 
 
+def _valid_birth_date(value):
+    """西元 YYYY-MM-DD 的有效日期（表單以民國年輸入，送出前已換算）。"""
+    try:
+        d = datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        return False
+    return len(value) == 10 and 1912 <= d.year and d <= datetime.now(ZoneInfo("Asia/Taipei")).date()
+
+
 @registrations_bp.route("", methods=["POST"])
 def create_registration():
     b = request.form
@@ -73,6 +82,8 @@ def create_registration():
         return jsonify({"error": "請同意個人資料蒐集告知事項"}), 400
     if b["district"] not in VILLAGES:
         return jsonify({"error": f"本培訓限設籍{SITE['city']}者報名，請選擇{SITE['city']}行政區"}), 400
+    if not _valid_birth_date(b["birth_date"]):
+        return jsonify({"error": "出生年月日不正確，請確認民國年、月、日"}), 400
     village = b.get("village") or None
     if village and not is_valid_village(b["district"], village):
         return jsonify({"error": "里別與行政區不符"}), 400

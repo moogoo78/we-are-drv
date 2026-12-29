@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>防災士培訓管理後台</title>
 <script src="/api/public/site-config.js"></script>
-<script src="/site.js"></script>
+<script src="/site.js?v=20261229"></script>
 <style>
   :root {
     --primary: #d9480f;
@@ -29,6 +29,7 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
+  input, select, textarea, button { font-size: 0.833rem; }
   body {
     font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
     background: var(--bg);
@@ -45,7 +46,7 @@
 
   /* Sidebar */
   .sidebar {
-    width: 232px; flex-shrink: 0; background: var(--sidebar-bg); color: var(--sidebar-text);
+    width: 14.5rem; flex-shrink: 0; background: var(--sidebar-bg); color: var(--sidebar-text);
     position: sticky; top: 0; height: 100vh; overflow-y: auto;
     display: flex; flex-direction: column;
   }
@@ -305,6 +306,7 @@
   <div class="topbar">
     <h1>防災士培訓管理後台</h1>
     <div class="topbar-right">
+      <span data-font-size></span>
       <span id="pending-count">🔔 — 則待審核</span>
       <div class="avatar" id="whoami-avatar">管</div>
     </div>

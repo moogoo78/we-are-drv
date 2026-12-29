@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>線上報名 | 基隆市防災士培訓報名系統</title>
 <script src="/api/public/site-config.js"></script>
-<script src="/site.js"></script>
+<script src="/site.js?v=20261229"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
   :root {
@@ -49,14 +49,14 @@
     --font-sans: "Noto Sans TC", "Noto Sans JP", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 1.7; letter-spacing: 0.02em; color: var(--text-body); background: var(--color-neutral-white); }
+  body { margin: 0; font-family: var(--font-sans); font-size: 1rem; line-height: 1.7; letter-spacing: 0.02em; color: var(--text-body); background: var(--color-neutral-white); }
   a { color: var(--text-link); text-decoration: underline; text-underline-offset: 2px; }
   a:hover { color: var(--text-link-hover); }
   a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
     outline: 4px solid var(--focus-ring-outline); outline-offset: 2px; background-color: var(--focus-ring); color: var(--color-neutral-black); border-radius: 2px;
   }
   .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700; font-size: 16px; letter-spacing: 0.02em; text-decoration: none; cursor: pointer; border: 0; border-radius: 8px; padding: 12px 16px; min-height: 48px; min-width: 96px; font-family: inherit; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700; font-size: 1rem; letter-spacing: 0.02em; text-decoration: none; cursor: pointer; border: 0; border-radius: 8px; padding: 12px 16px; min-height: 48px; min-width: 96px; font-family: inherit; }
   .btn-solid { background: var(--color-key-900); color: #fff; }
   .btn-solid:hover { background: var(--color-key-1000); }
   .btn-solid:disabled { background: var(--color-neutral-solidgray-420); cursor: not-allowed; }
@@ -64,66 +64,74 @@
   .btn-lg { min-height: 56px; padding: 16px; }
   .btn-text { background: transparent; color: var(--color-key-900); }
   .util-bar { background: var(--color-neutral-solidgray-50); border-bottom: 1px solid var(--border-subtle); }
-  .util-bar .wrap { padding-block: 8px; display: flex; justify-content: flex-end; gap: 24px; font-size: 14px; color: var(--text-muted); flex-wrap: wrap; }
-  .util-bar a { text-decoration: none; }
+  .util-bar .wrap { padding-block: 8px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 4px 24px; font-size: 0.875rem; color: var(--text-muted); }
+  .util-bar a { text-decoration: none; white-space: nowrap; }
   header.site { border-bottom: 1px solid var(--border-default); }
   .header-row { padding-block: 20px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
   .brand { display: flex; flex-direction: column; gap: 2px; }
-  .brand .org { font-size: 14px; color: var(--text-muted); }
-  .brand .site-name { font-size: 24px; font-weight: 700; color: var(--text-heading); }
+  .brand .org { font-size: 0.875rem; color: var(--text-muted); }
+  .brand .site-name { font-size: 1.5rem; font-weight: 700; color: var(--text-heading); }
   main.subpage { max-width: 1120px; margin: 0 auto; padding: 32px 24px 80px; display: flex; flex-direction: column; gap: 32px; }
-  .crumb { font-size: 16px; color: var(--text-muted); }
-  .page-title { margin: 0; font-size: 36px; font-weight: 700; color: var(--text-heading); }
-  .page-intro { margin: 0; font-size: 17px; }
+  .crumb { font-size: 1rem; color: var(--text-muted); }
+  .page-title { margin: 0; font-size: 2.25rem; font-weight: 700; color: var(--text-heading); }
+  .page-intro { margin: 0; font-size: 1.0625rem; }
   .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .steps li { padding: 12px 16px; border-top: 4px solid var(--border-default); display: flex; flex-direction: column; gap: 2px; }
   .steps li.active { border-top-color: var(--color-key-900); }
-  .steps li .num { font-size: 14px; font-weight: 700; color: var(--text-muted); }
+  .steps li .num { font-size: 0.875rem; font-weight: 700; color: var(--text-muted); }
   .steps li.active .num { color: var(--color-key-900); }
-  .steps li .lbl { font-size: 17px; color: var(--text-muted); }
+  .steps li .lbl { font-size: 1.0625rem; color: var(--text-muted); }
   .steps li.active .lbl { font-weight: 700; color: var(--text-heading); }
   .apply-layout { display: grid; grid-template-columns: 1fr 320px; gap: 48px; align-items: start; }
   .apply-form { display: flex; flex-direction: column; gap: 48px; }
   .form-section { display: flex; flex-direction: column; gap: 24px; }
-  .form-section h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border-default); font-size: 24px; font-weight: 700; color: var(--text-heading); }
+  .form-section h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border-default); font-size: 1.5rem; font-weight: 700; color: var(--text-heading); }
   .field { display: flex; flex-direction: column; gap: 8px; }
-  .field .req { color: var(--error); font-size: 16px; }
-  .field .opt { color: var(--text-muted); font-size: 16px; }
-  .hint-text { font-size: 16px; color: var(--text-muted); }
-  .input, .select { height: 48px; width: 100%; padding: 0 16px; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--color-neutral-solidgray-600); font-size: 16px; font-family: inherit; background: #fff; }
+  .field .req { color: var(--error); font-size: 1rem; }
+  .field .opt { color: var(--text-muted); font-size: 1rem; }
+  .hint-text { font-size: 1rem; color: var(--text-muted); }
+  .input, .select { height: 48px; width: 100%; padding: 0 16px; border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--color-neutral-solidgray-600); font-size: 1rem; font-family: inherit; background: #fff; }
   .input:focus, .select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--color-key-900); }
   .dob-row { display: flex; gap: 8px; align-items: center; }
-  .dob-row .input { width: 96px; flex: none; }
-  .dob-row .input.mid { width: 72px; }
+  .dob-row > span { flex: none; }
+  .dob-row .input { flex: 0 1 6rem; min-width: 0; width: 6rem; }
+  .dob-row .input.mid { flex-basis: 4.5rem; width: 4.5rem; }
   .form-cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
   .form-cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
   .choice-group { display: flex; gap: 24px; flex-wrap: wrap; }
   .choice-group.stack { flex-direction: column; gap: 0; }
-  .choice-item { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; min-height: 48px; }
+  .choice-item { display: inline-flex; align-items: center; gap: 8px; font-size: 1rem; min-height: 48px; }
   .choice-item input { width: 20px; height: 20px; accent-color: var(--color-key-900); flex-shrink: 0; }
   .upload-row { display: flex; gap: 24px; align-items: flex-start; }
-  .upload-preview { width: 132px; height: 176px; border-radius: 8px; background: var(--color-neutral-solidgray-50); box-shadow: inset 0 0 0 1px var(--border-default); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--text-muted); text-align: center; padding: 8px; flex-shrink: 0; overflow: hidden; }
+  .upload-preview { width: 132px; height: 176px; border-radius: 8px; background: var(--color-neutral-solidgray-50); box-shadow: inset 0 0 0 1px var(--border-default); display: flex; align-items: center; justify-content: center; font-size: 0.875rem; color: var(--text-muted); text-align: center; padding: 8px; flex-shrink: 0; overflow: hidden; }
   .upload-preview img { width: 100%; height: 100%; object-fit: cover; }
   .upload-box { flex: 1; border-radius: 8px; border: 2px dashed var(--border-default); padding: 32px; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; }
-  .upload-box .title { font-size: 17px; font-weight: 700; color: var(--text-heading); }
-  .upload-box .meta { font-size: 14px; color: var(--text-muted); }
+  .upload-box .title { font-size: 1.0625rem; font-weight: 700; color: var(--text-heading); }
+  .upload-box .meta { font-size: 0.875rem; color: var(--text-muted); }
   .consent-box { border-radius: 12px; background: var(--color-neutral-solidgray-50); box-shadow: 0 0 0 1px var(--border-default); padding: 16px 24px; max-height: 160px; overflow: auto; }
-  .consent-box p { margin: 0; font-size: 16px; line-height: 1.75; }
+  .consent-box p { margin: 0; font-size: 1rem; line-height: 1.75; }
   .apply-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
   .notice-box { border-radius: 12px; box-shadow: 0 0 0 1px rgb(0,102,190); background: rgb(240,249,255); padding: 16px 24px; display: flex; flex-direction: column; gap: 8px; }
-  .notice-box .t { font-size: 18px; font-weight: 700; color: var(--text-heading); }
-  .notice-box ul { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+  .notice-box .t { font-size: 1.125rem; font-weight: 700; color: var(--text-heading); }
+  .notice-box ul { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; font-size: 1rem; }
   .plain-box { border-radius: 12px; box-shadow: 0 0 0 1px var(--border-default); padding: 16px 24px; display: flex; flex-direction: column; gap: 8px; }
-  .plain-box .t { font-size: 18px; font-weight: 700; color: var(--text-heading); }
-  .plain-box p { margin: 0; font-size: 16px; }
-  .form-msg { padding: 16px 20px; border-radius: 8px; font-size: 16px; }
+  .plain-box .t { font-size: 1.125rem; font-weight: 700; color: var(--text-heading); }
+  .plain-box p { margin: 0; font-size: 1rem; }
+  .form-msg { padding: 16px 20px; border-radius: 8px; font-size: 1rem; }
   .form-msg.error { background: var(--color-primitive-red-100); color: var(--error); }
   .form-msg.success { background: var(--color-primitive-green-50); color: var(--color-primitive-green-800); }
   .result-box { border-radius: 16px; box-shadow: 0 0 0 1px var(--color-primitive-green-800); background: var(--color-primitive-green-50); padding: 32px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; }
-  .result-box .regno { font-size: 28px; font-weight: 700; color: var(--text-heading); font-family: monospace; }
+  .result-box .regno { font-size: 1.75rem; font-weight: 700; color: var(--text-heading); font-family: monospace; }
   @media (max-width: 960px) {
     .apply-layout { grid-template-columns: 1fr; }
     .form-cols-2, .form-cols-3, .steps { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .apply-layout, .form-cols-2, .form-cols-3 { grid-template-columns: minmax(0, 1fr); }
+    .dob-row .input, .dob-row .input.mid { flex: 1 1 0; width: 0; padding-inline: 8px; }
+    .upload-row { flex-direction: column; }
+    .upload-box { width: 100%; padding: 24px 16px; }
+    .upload-box input { max-width: 100%; }
   }
 </style>
 </head>
@@ -131,6 +139,7 @@
 
 <div class="util-bar">
   <div class="wrap">
+    <span data-font-size></span>
     <a href="/">回首頁</a>
     <a href="/admin">承辦人員登入</a>
   </div>
@@ -177,11 +186,12 @@
           <div class="form-cols-2">
             <div class="field">
               <span>出生年月日 <span class="req">必填</span></span>
+              <span class="hint-text">請填民國年，例：民國 79 年請填 79</span>
               <input type="hidden" name="birth_date">
               <div class="dob-row">
-                <input class="input" name="birth_year" required placeholder="1990" inputmode="numeric"><span>年</span>
-                <input class="input mid" name="birth_month" required placeholder="05" inputmode="numeric"><span>月</span>
-                <input class="input mid" name="birth_day" required placeholder="12" inputmode="numeric"><span>日</span>
+                <span>民國</span><input class="input" name="birth_year" required placeholder="79" inputmode="numeric" maxlength="4" aria-label="出生年（民國）"><span>年</span>
+                <input class="input mid" name="birth_month" required placeholder="5" inputmode="numeric" maxlength="2" aria-label="出生月"><span>月</span>
+                <input class="input mid" name="birth_day" required placeholder="12" inputmode="numeric" maxlength="2" aria-label="出生日"><span>日</span>
               </div>
             </div>
             <div class="field">
@@ -454,14 +464,14 @@
       return;
     }
 
-    const y = form.birth_year.value.trim();
-    const m = form.birth_month.value.trim().padStart(2, '0');
-    const d = form.birth_day.value.trim().padStart(2, '0');
-    if (!y || !m || !d) {
-      showMsg('請完整填寫出生年月日。', 'error');
+    const birth = parseBirthDate(form.birth_year.value, form.birth_month.value, form.birth_day.value);
+    if (birth.error) {
+      showMsg(birth.error, 'error');
+      msgBox.scrollIntoView({ block: 'center' });
+      form.birth_year.focus({ preventScroll: true });
       return;
     }
-    form.birth_date.value = `${y}-${m}-${d}`;
+    form.birth_date.value = birth.date;
 
     const fd = new FormData(form);
     fd.set('batch_id', openBatch.id);

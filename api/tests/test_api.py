@@ -73,6 +73,12 @@ def test_registration_requires_keelung_and_register_window(client, admin):
     client.patch(f"/api/batches/{batch_id}", json={"register_end": batch["register_end"]}, headers=admin)
 
 
+def test_registration_rejects_bad_birth_date(client):
+    for bad in ("79-05-12", "0079-05-12", "1990-5-12", "1990-02-30", "2999-01-01", "x"):
+        res = register(client, "F123456789", birth_date=bad)
+        assert res.status_code == 400 and "出生年月日" in res.get_json()["error"], bad
+
+
 def test_full_training_flow(client, admin):
     res = register(client, "A123456789")
     assert res.status_code == 201, res.get_json()

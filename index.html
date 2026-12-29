@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>基隆市防災士培訓報名系統</title>
 <script src="/api/public/site-config.js"></script>
-<script src="/site.js"></script>
+<script src="/site.js?v=20261229"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
   :root {
@@ -81,7 +81,7 @@
   body {
     margin: 0;
     font-family: var(--font-sans);
-    font-size: 16px;
+    font-size: 1rem;
     line-height: 1.7;
     letter-spacing: 0.02em;
     color: var(--text-body);
@@ -106,7 +106,7 @@
   /* Buttons — matches the design system's Button component (solid-fill / outlined, md / lg) */
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    font-family: var(--font-sans); font-weight: 700; font-size: 16px; line-height: 1;
+    font-family: var(--font-sans); font-weight: 700; font-size: 1rem; line-height: 1;
     letter-spacing: 0.02em; text-decoration: none; cursor: pointer; border: 0;
     border-radius: 8px; padding: 12px 16px; min-height: 48px; min-width: 96px;
   }
@@ -121,30 +121,30 @@
 
   /* Utility bar */
   .util-bar { background: var(--color-neutral-solidgray-50); border-bottom: 1px solid var(--border-subtle); }
-  .util-bar .wrap { padding-block: 8px; display: flex; justify-content: flex-end; gap: 24px; font-size: 14px; color: var(--text-muted); flex-wrap: wrap; }
-  .util-bar a { text-decoration: none; }
+  .util-bar .wrap { padding-block: 8px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 4px 24px; font-size: 0.875rem; color: var(--text-muted); }
+  .util-bar a { text-decoration: none; white-space: nowrap; }
 
   /* Header */
   header.site { border-bottom: 1px solid var(--border-default); background: var(--color-neutral-white); }
   .header-row { padding-block: 20px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
   .brand { display: flex; flex-direction: column; gap: 2px; }
-  .brand .org { font-size: 14px; line-height: 1.4; color: var(--text-muted); }
-  .brand .site-name { font-size: 24px; font-weight: 700; line-height: 1.4; color: var(--text-heading); }
+  .brand .org { font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); }
+  .brand .site-name { font-size: 1.5rem; font-weight: 700; line-height: 1.4; color: var(--text-heading); }
   .header-actions { display: flex; gap: 12px; align-items: center; }
 
   nav.main { border-top: 1px solid var(--border-divider); }
   nav.main .wrap { display: flex; gap: 0; flex-wrap: wrap; }
   nav.main a {
-    padding: 14px 20px; font-size: 16px; text-decoration: none; color: var(--text-body);
+    padding: 14px 20px; font-size: 1rem; text-decoration: none; color: var(--text-body);
   }
   nav.main a.active { font-weight: 700; color: var(--text-heading); box-shadow: inset 0 -4px 0 var(--color-key-900); }
 
   /* 主視覺 */
   .hero { background: var(--color-key-50); border-bottom: 1px solid var(--color-key-300); }
   .hero .wrap { padding-block: 48px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
-  .hero h1 { margin: 0 0 8px; font-size: 36px; line-height: 1.4; color: var(--text-heading); }
-  .hero p { margin: 0; font-size: 18px; line-height: 1.7; }
-  .btn-hero { flex-shrink: 0; min-height: 72px; min-width: 240px; padding: 20px 32px; font-size: 24px; }
+  .hero h1 { margin: 0 0 8px; font-size: 2.25rem; line-height: 1.4; color: var(--text-heading); }
+  .hero p { margin: 0; font-size: 1.125rem; line-height: 1.7; }
+  .btn-hero { flex-shrink: 0; min-height: 72px; min-width: 240px; padding: 20px 32px; font-size: 1.5rem; }
   .btn[hidden] { display: none; }
 
   main { padding: 48px 0 80px; display: flex; flex-direction: column; gap: 64px; }
@@ -153,26 +153,26 @@
     display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
     padding-bottom: 12px; border-bottom: 2px solid var(--text-heading); margin-bottom: 24px;
   }
-  .section-head h2 { margin: 0; font-size: 28px; line-height: 1.4; font-weight: 700; color: var(--text-heading); }
-  .section-head a { font-size: 16px; }
+  .section-head h2 { margin: 0; font-size: 1.75rem; line-height: 1.4; font-weight: 700; color: var(--text-heading); }
+  .section-head a { font-size: 1rem; }
 
   /* 最新消息 + sidebar */
   .notice-layout { display: grid; grid-template-columns: 1fr 360px; gap: 32px; align-items: start; }
   .notice-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .notice-items li {
-    display: grid; grid-template-columns: 112px 84px 1fr; gap: 16px; align-items: center;
+    display: grid; grid-template-columns: 7rem 5.25rem 1fr; gap: 16px; align-items: center;
     padding: 16px 0; border-bottom: 1px solid var(--border-divider);
   }
-  .notice-items .date { font-size: 16px; color: var(--text-muted); }
+  .notice-items .date { font-size: 1rem; color: var(--text-muted); }
   .notice-items .tag {
-    justify-self: start; font-size: 14px; font-weight: 700; padding: 2px 10px;
+    justify-self: start; font-size: 0.875rem; font-weight: 700; padding: 2px 10px;
     border-radius: 9999px; white-space: nowrap;
   }
   .tag-notice { background: var(--color-primitive-blue-100); color: var(--color-primitive-blue-900); }
   .tag-change { background: var(--color-primitive-orange-100); color: var(--color-semantic-warning-orange-2); }
   .tag-cert   { background: var(--color-primitive-green-100); color: var(--color-semantic-success-2); }
   .tag-general{ background: var(--color-neutral-solidgray-100); color: var(--color-neutral-solidgray-800); }
-  .notice-items .title-link { font-size: 17px; line-height: 1.7; }
+  .notice-items .title-link { font-size: 1.0625rem; line-height: 1.7; }
 
   aside.side { display: flex; flex-direction: column; gap: 16px; }
   .side-card {
@@ -180,57 +180,57 @@
     display: flex; flex-direction: column; gap: 16px;
   }
   .side-card.muted { background: var(--color-neutral-solidgray-50); }
-  .side-card .card-title { font-size: 17px; font-weight: 700; color: var(--text-heading); }
+  .side-card .card-title { font-size: 1.0625rem; font-weight: 700; color: var(--text-heading); }
   .status-rows { display: flex; flex-direction: column; gap: 8px; }
-  .status-rows .row { display: flex; justify-content: space-between; font-size: 16px; }
+  .status-rows .row { display: flex; justify-content: space-between; font-size: 1rem; }
   .status-rows .row .k { color: var(--text-muted); }
   .status-rows .row .v { font-weight: 700; }
   .status-rows .row .v.warn { color: var(--color-semantic-warning-orange-2); }
-  .side-link { font-size: 16px; text-align: center; }
-  .side-card p { margin: 0; font-size: 16px; line-height: 1.7; }
+  .side-link { font-size: 1rem; text-align: center; }
+  .side-card p { margin: 0; font-size: 1rem; line-height: 1.7; }
 
   /* 各梯次培訓資訊 */
   .table-scroll { overflow-x: auto; }
-  table.sessions { border-collapse: collapse; width: 100%; font-size: 16px; }
+  table.sessions { border-collapse: collapse; width: 100%; font-size: 1rem; }
   table.sessions th {
     background: var(--color-neutral-solidgray-100); padding: 16px; text-align: left;
     font-weight: 700; border-bottom: 1px solid var(--border-default); white-space: nowrap;
   }
   table.sessions td { padding: 20px 16px; border-bottom: 1px solid var(--border-default); }
   table.sessions tr.alt { background: var(--color-neutral-solidgray-50); }
-  .status-pill { font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 9999px; }
+  .status-pill { font-size: 0.875rem; font-weight: 700; padding: 2px 10px; border-radius: 9999px; }
   .status-open  { background: var(--color-primitive-orange-100); color: var(--color-semantic-warning-orange-2); }
   .status-full  { background: var(--color-neutral-solidgray-100); color: var(--color-neutral-solidgray-800); }
   .status-done  { background: var(--color-primitive-green-100); color: var(--color-semantic-success-2); }
 
   /* FAQ + downloads */
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
-  .two-col h2 { margin: 0 0 20px; font-size: 24px; line-height: 1.4; font-weight: 700; color: var(--text-heading); }
+  .two-col h2 { margin: 0 0 20px; font-size: 1.5rem; line-height: 1.4; font-weight: 700; color: var(--text-heading); }
   .faq-list { display: flex; flex-direction: column; gap: 8px; }
   .faq-list details { border-radius: 8px; box-shadow: 0 0 0 1px var(--border-default); }
   .faq-list summary {
-    list-style: none; cursor: pointer; padding: 16px 20px; font-size: 17px;
+    list-style: none; cursor: pointer; padding: 16px 20px; font-size: 1.0625rem;
     display: flex; justify-content: space-between; gap: 16px; align-items: center; border-radius: 8px;
   }
   .faq-list summary::-webkit-details-marker { display: none; }
-  .faq-list summary::after { content: "＋"; color: var(--color-key-900); font-size: 20px; flex-shrink: 0; }
+  .faq-list summary::after { content: "＋"; color: var(--color-key-900); font-size: 1.25rem; flex-shrink: 0; }
   .faq-list details[open] summary::after { content: "－"; }
   .faq-list details[open] summary { font-weight: 700; color: var(--text-heading); }
   .faq-list summary:focus-visible {
     outline: var(--focus-ring-outline-width) solid var(--focus-ring-outline);
     outline-offset: var(--focus-ring-width); background-color: var(--focus-ring); color: var(--color-neutral-black);
   }
-  .faq-list .answer { padding: 0 20px 16px; font-size: 16px; line-height: 1.8; }
+  .faq-list .answer { padding: 0 20px 16px; font-size: 1rem; line-height: 1.8; }
   .faq-list .answer p { margin: 0; }
 
   /* 聯絡我們 */
-  .contact-grid { display: grid; grid-template-columns: 120px 1fr; gap: 12px 24px; margin: 0; font-size: 16px; }
+  .contact-grid { display: grid; grid-template-columns: 120px 1fr; gap: 12px 24px; margin: 0; font-size: 1rem; }
   .contact-grid dt { color: var(--text-muted); }
   .contact-grid dd { margin: 0; font-weight: 500; }
   .contact-card { border-radius: 16px; box-shadow: 0 0 0 1px var(--border-default); padding: 24px; }
 
   .pinned-mark {
-    display: inline-block; font-size: 12px; font-weight: 700; line-height: 1.4; padding: 1px 6px; margin-right: 6px;
+    display: inline-block; font-size: 0.75rem; font-weight: 700; line-height: 1.4; padding: 1px 6px; margin-right: 6px;
     border-radius: 4px; background: var(--color-semantic-warning-orange-2); color: var(--color-neutral-white); vertical-align: 2px;
   }
   .empty-hint { color: var(--text-muted); padding: 16px 0; }
@@ -238,20 +238,20 @@
   .dl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .dl-list li {
     padding: 14px 0; border-bottom: 1px solid var(--border-divider);
-    display: flex; justify-content: space-between; gap: 16px; font-size: 17px;
+    display: flex; justify-content: space-between; gap: 16px; font-size: 1.0625rem;
   }
-  .dl-list .meta { color: var(--text-muted); font-size: 14px; white-space: nowrap; }
+  .dl-list .meta { color: var(--text-muted); font-size: 0.875rem; white-space: nowrap; }
 
   footer.site { background: var(--color-neutral-solidgray-50); border-top: 1px solid var(--border-default); }
   footer.site .wrap { padding-block: 40px; display: flex; flex-direction: column; gap: 16px; }
-  footer.site .org-name { font-size: 20px; font-weight: 700; color: var(--text-heading); }
-  footer.site .addr { margin: 0; font-size: 16px; line-height: 1.7; color: var(--text-body); }
-  footer.site .links { display: flex; gap: 24px; flex-wrap: wrap; font-size: 16px; }
+  footer.site .org-name { font-size: 1.25rem; font-weight: 700; color: var(--text-heading); }
+  footer.site .addr { margin: 0; font-size: 1rem; line-height: 1.7; color: var(--text-body); }
+  footer.site .links { display: flex; gap: 24px; flex-wrap: wrap; font-size: 1rem; }
 
   @media (max-width: 900px) {
     .notice-layout { grid-template-columns: 1fr; }
     .two-col { grid-template-columns: 1fr; gap: 40px; }
-    .notice-items li { grid-template-columns: 92px 108px 1fr; gap: 10px; }
+    .notice-items li { grid-template-columns: 5.75rem 6.75rem 1fr; gap: 10px; }
   }
   @media (max-width: 640px) {
     .header-row { flex-direction: column; align-items: flex-start; }
@@ -261,9 +261,9 @@
     .notice-items .title-link { grid-column: 1 / -1; }
     .contact-grid { grid-template-columns: 1fr; gap: 2px; }
     .contact-grid dd { margin-bottom: 10px; }
-    .section-head h2 { font-size: 24px; }
+    .section-head h2 { font-size: 1.5rem; }
     .hero .wrap { padding-block: 32px; flex-direction: column; align-items: stretch; gap: 20px; }
-    .hero h1 { font-size: 28px; }
+    .hero h1 { font-size: 1.75rem; }
     .wrap { padding-inline: 16px; }
     nav.main .wrap { gap: 4px; }
     nav.main a { padding: 10px 12px; }
@@ -274,7 +274,7 @@
 
 <div class="util-bar">
   <div class="wrap">
-    <a href="#">字級調整</a>
+    <span data-font-size></span>
     <a href="#">網站導覽</a>
     <a href="/admin">承辦人員登入</a>
   </div>
