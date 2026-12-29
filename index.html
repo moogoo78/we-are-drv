@@ -139,11 +139,13 @@
   }
   nav.main a.active { font-weight: 700; color: var(--text-heading); box-shadow: inset 0 -4px 0 var(--color-key-900); }
 
-  /* Notice banner */
-  .banner { background: var(--color-primitive-lightblue-50); border-bottom: 1px solid var(--color-primitive-lightblue-800); }
-  .banner .wrap { padding-block: 16px; display: flex; gap: 12px; align-items: flex-start; }
-  .banner svg { flex-shrink: 0; margin-top: 2px; color: var(--color-primitive-lightblue-900); }
-  .banner p { margin: 0; font-size: 16px; line-height: 1.7; }
+  /* 主視覺 */
+  .hero { background: var(--color-key-50); border-bottom: 1px solid var(--color-key-300); }
+  .hero .wrap { padding-block: 48px; display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+  .hero h1 { margin: 0 0 8px; font-size: 36px; line-height: 1.4; color: var(--text-heading); }
+  .hero p { margin: 0; font-size: 18px; line-height: 1.7; }
+  .btn-hero { flex-shrink: 0; min-height: 72px; min-width: 240px; padding: 20px 32px; font-size: 24px; }
+  .btn[hidden] { display: none; }
 
   main { padding: 48px 0 80px; display: flex; flex-direction: column; gap: 64px; }
 
@@ -233,7 +235,6 @@
   }
   .empty-hint { color: var(--text-muted); padding: 16px 0; }
   .btn[aria-disabled="true"] { background: var(--color-neutral-solidgray-300); color: var(--color-neutral-solidgray-800); cursor: not-allowed; pointer-events: none; }
-  .banner[hidden] { display: none; }
   .dl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .dl-list li {
     padding: 14px 0; border-bottom: 1px solid var(--border-divider);
@@ -261,6 +262,8 @@
     .contact-grid { grid-template-columns: 1fr; gap: 2px; }
     .contact-grid dd { margin-bottom: 10px; }
     .section-head h2 { font-size: 24px; }
+    .hero .wrap { padding-block: 32px; flex-direction: column; align-items: stretch; gap: 20px; }
+    .hero h1 { font-size: 28px; }
     .wrap { padding-inline: 16px; }
     nav.main .wrap { gap: 4px; }
     nav.main a { padding: 10px 12px; }
@@ -300,12 +303,15 @@
   </nav>
 </header>
 
-<div class="banner" id="banner" role="status" hidden>
+<section class="hero" aria-labelledby="hero-title">
   <div class="wrap">
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M11 7h2v6h-2zm0 8h2v2h-2zm1-13a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16z"></path></svg>
-    <p id="banner-text"></p>
+    <div class="hero-text">
+      <h1 id="hero-title">防災士培訓線上報名</h1>
+      <p id="hero-text" role="status">梯次資訊載入中…</p>
+    </div>
+    <a class="btn btn-solid btn-hero" id="hero-register" hidden>我要報名</a>
   </div>
-</div>
+</section>
 
 <main>
 
@@ -350,6 +356,7 @@
         <thead>
           <tr>
             <th scope="col">梯次</th>
+            <th scope="col">線上報名</th>
             <th scope="col">上課日期</th>
             <th scope="col">地點</th>
             <th scope="col">名額</th>
@@ -358,7 +365,7 @@
           </tr>
         </thead>
         <tbody id="sessions-body">
-          <tr><td colspan="6">梯次資訊載入中…</td></tr>
+          <tr><td colspan="7">梯次資訊載入中…</td></tr>
         </tbody>
       </table>
     </div>
@@ -448,7 +455,18 @@
     upcoming: ['status-full', '尚未開放'],
     full: ['status-full', '已額滿・候補中'],
     closed: ['status-done', '已結訓'],
+    ended: ['status-full', '報名已截止'],
   };
+  // 報名期間判斷與 /register、API 一致：狀態為 open，且今天（台北時間）在報名期間內
+  const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+  function regState(b) {
+    if (b.status !== 'open') return b.status;
+    const rs = datePart(b.register_start), re = datePart(b.register_end);
+    if (rs && today() < rs) return 'upcoming';
+    if (re && today() > re) return 'ended';
+    return 'open';
+  }
+  const registerUrl = (b) => `/register?batch=${encodeURIComponent(b.id)}`;
   const annCat = {
     register: ['tag-notice', '報名公告'],
     batch: ['tag-notice', '梯次資訊'],
@@ -483,25 +501,25 @@
 
   // 梯次：橫幅、本期報名狀態、梯次表
   function renderCurrent(batches) {
-    const open = batches.find((b) => b.status === 'open');
+    const open = batches.find((b) => regState(b) === 'open');
     const upcoming = batches
-      .filter((b) => b.status === 'upcoming')
+      .filter((b) => regState(b) === 'upcoming')
       .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))[0];
     const cur = open || upcoming;
 
-    const banner = document.getElementById('banner');
-    const bannerText = document.getElementById('banner-text');
+    const heroText = document.getElementById('hero-text');
+    const heroBtn = document.getElementById('hero-register');
+    heroBtn.hidden = !open;
     if (open) {
       const rs = datePart(open.register_start), re = datePart(open.register_end);
       const period = rs && re ? `，報名期間 ${esc(rs)}～${esc(re)}` : '';
-      bannerText.innerHTML = `<strong>${esc(open.name)} 開放報名中</strong>${period}，名額 ${esc(open.capacity)} 人，額滿後開放候補登記。`;
-      banner.hidden = false;
+      heroText.innerHTML = `<strong>${esc(open.name)} 開放報名中</strong>${period}，名額 ${esc(open.capacity)} 人。`;
+      heroBtn.href = registerUrl(open);
     } else if (upcoming) {
       const rs = datePart(upcoming.register_start);
-      bannerText.innerHTML = `<strong>${esc(upcoming.name)} 即將開放報名</strong>${rs ? `，預計 ${esc(rs)} 起開放` : ''}，名額 ${esc(upcoming.capacity)} 人，敬請留意最新消息。`;
-      banner.hidden = false;
+      heroText.innerHTML = `<strong>${esc(upcoming.name)} 即將開放報名</strong>${rs && rs > today() ? `，預計 ${esc(rs)} 起開放` : ''}，名額 ${esc(upcoming.capacity)} 人，敬請留意最新消息。`;
     } else {
-      banner.hidden = true;
+      heroText.textContent = '目前沒有開放報名的梯次，敬請留意最新消息。';
     }
 
     const $ = (id) => document.getElementById(id);
@@ -516,7 +534,7 @@
     $('st-name').textContent = cur.name;
     $('st-period').textContent = rs && re ? `${rs}～${re}` : '—';
     $('st-cap').textContent = `${cur.registered_count ?? 0} / ${cur.capacity} 人`;
-    $('st-status').textContent = (statusPill[cur.status] || [null, cur.status])[1];
+    $('st-status').textContent = statusPill[regState(cur)][1];
   }
 
   fetch('/api/batches')
@@ -526,15 +544,17 @@
       const batches = data.batches || [];
       renderCurrent(batches);
       if (!batches.length) {
-        tbody.innerHTML = '<tr><td colspan="6">目前尚無梯次資訊</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7">目前尚無梯次資訊</td></tr>';
         return;
       }
       tbody.innerHTML = batches.map((b, i) => {
-        const [cls, label] = statusPill[b.status] || ['status-full', b.status];
+        const state = regState(b);
+        const [cls, label] = statusPill[state] || ['status-full', b.status];
         const id = encodeURIComponent(b.id);
         return `
           <tr${i % 2 ? ' class="alt"' : ''}>
             <td style="font-weight:700;white-space:nowrap;">${esc(b.name)}</td>
+            <td style="white-space:nowrap;">${state === 'open' ? `<a href="${registerUrl(b)}" class="btn btn-solid" aria-label="${esc(b.name)} 我要報名">我要報名</a>` : '—'}</td>
             <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}</td>
             <td>${esc(b.location)}</td>
             <td style="white-space:nowrap;">${esc(b.capacity)} 人</td>
@@ -545,8 +565,9 @@
       }).join('');
     })
     .catch(() => {
-      document.getElementById('sessions-body').innerHTML = '<tr><td colspan="6">梯次資訊載入失敗</td></tr>';
+      document.getElementById('sessions-body').innerHTML = '<tr><td colspan="7">梯次資訊載入失敗</td></tr>';
       document.getElementById('st-status').textContent = '資訊載入失敗';
+      document.getElementById('hero-text').textContent = '梯次資訊載入失敗，請重新整理頁面。';
     });
 </script>
 

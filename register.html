@@ -274,7 +274,7 @@
 
         <section class="form-section">
           <h2>二、證件照上傳</h2>
-          <p style="margin:0;">請上傳最近六個月內、脫帽正面之二吋證件照，供製作防災士證照使用。檔案格式 JPG 或 PNG，大小 5MB 以內。</p>
+          <p style="margin:0;">請上傳最近六個月內、脫帽正面之二吋證件照，供製作防災士證照使用，<strong>請勿提供生活照</strong>。檔案格式 JPG 或 PNG，大小 5MB 以內。</p>
           <div class="upload-row">
             <div class="upload-preview" id="upload-preview">尚未上傳<br>2 吋照片</div>
             <div class="upload-box">
@@ -286,7 +286,7 @@
         </section>
 
         <section class="form-section">
-          <h2>三、飲食與課程需求</h2>
+          <h2>三、飲食需求</h2>
           <div class="field">
             <span>午餐需求 <span class="req">必填</span></span>
             <div class="choice-group">
@@ -295,7 +295,6 @@
               <label class="choice-item"><input type="radio" name="meal_pref" value="不需訂餐">不需訂餐</label>
             </div>
           </div>
-          <div class="field"><span>其他需求 <span class="opt">選填</span></span><span class="hint-text">如無障礙座位、手語翻譯、食物過敏</span><input class="input" name="other_needs" placeholder="請簡述"></div>
         </section>
 
         <section class="form-section">
@@ -390,7 +389,10 @@
     try {
       const res = await fetch('/api/batches');
       const data = await res.json();
-      openBatch = (data.batches || []).find((b) => b.status === 'open' && inRegisterWindow(b)) || null;
+      const available = (data.batches || []).filter((b) => b.status === 'open' && inRegisterWindow(b));
+      // 由首頁「我要報名」帶入 ?batch=<id> 時報名該梯次；未指定則取第一個開放梯次
+      const wanted = new URLSearchParams(location.search).get('batch');
+      openBatch = (wanted ? available.find((b) => String(b.id) === wanted) : available[0]) || null;
       if (!openBatch) {
         showClosed();
         return;
