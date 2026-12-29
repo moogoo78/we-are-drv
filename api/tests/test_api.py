@@ -189,17 +189,24 @@ def test_full_training_flow(client, admin):
 def test_materials_and_photos(client, admin):
     batches = client.get("/api/batches/admin", headers=admin).get_json()["batches"]
     b = batches[0]
-    client.post("/api/admin/courses/materials", data={"title": "講義", "visibility": "public",
+    client.post("/api/admin/courses/materials", data={"title": "講義", "visibility": "public", "batch_id": b["id"],
                                                       "file": (io.BytesIO(b"%PDF-1.4"), "a.pdf")},
                 headers=admin, content_type="multipart/form-data")
     client.post("/api/admin/courses/materials", data={"title": "學員教材", "visibility": "enrolled", "batch_id": b["id"],
                                                       "file": (io.BytesIO(b"%PDF-1.4"), "b.pdf")},
                 headers=admin, content_type="multipart/form-data")
     pub = client.get("/api/public/materials").get_json()
-    assert len(pub["public"]) == 1 and pub["enrolled"] == []
+    assert pub == {"enrolled": [], "batch_name": None}  # 不對外提供講義
     enrolled = client.get(f"/api/public/materials?batch_id={b['id']}&key={b['material_key']}").get_json()["enrolled"]
-    assert len(enrolled) == 1
+    assert len(enrolled) == 2
     assert client.get(f"/api/public/materials/{enrolled[0]['id']}/download").status_code == 403
+    # 先前設為公開的講義也不再提供
+    from app.db import get_db
+    conn = get_db()
+    conn.execute("UPDATE course_materials SET visibility = 'public' WHERE id = ?", (enrolled[1]["id"],))
+    conn.commit()
+    conn.close()
+    assert client.get(f"/api/public/materials/{enrolled[1]['id']}/download?key={b['material_key']}").status_code == 403
     assert client.get(f"/api/public/materials/{enrolled[0]['id']}/download?key={b['material_key']}").status_code == 200
 
     res = client.post("/api/admin/courses/photos", data={"batch_id": b["id"], "photo": (io.BytesIO(PNG), "x.png", "image/png")},
@@ -207,6 +214,45 @@ def test_materials_and_photos(client, admin):
     assert res.status_code == 201
     photo = client.get("/api/public/photos").get_json()["photos"][0]
     assert client.get(f"/api/public/photos/{photo['id']}").status_code == 200
+
+
+def test_batch_details_and_schedule(client, admin):
+    b = client.get("/api/batches/admin", headers=admin).get_json()["batches"][0]
+    url = f"/api/batches/{b['id']}"
+
+    def public():
+        return next(x for x in client.get("/api/batches").get_json()["batches"] if x["id"] == b["id"])
+
+    # 上課時段與報名資格
+    assert client.patch(url, json={"class_start": "08:30", "class_end": "17:30", "eligibility": " 年滿 20 歲 "},
+                        headers=admin).status_code == 200
+    assert (public()["class_start"], public()["class_end"], public()["eligibility"]) == ("08:30", "17:30", "年滿 20 歲")
+    for bad in ({"class_start": "25:00"}, {"class_end": "x"}, {"class_end": "08:00"}, {"class_start": "18:00"}):
+        assert client.patch(url, json=bad, headers=admin).status_code == 400, bad
+    client.patch(url, json={"eligibility": "", "class_end": None}, headers=admin)
+    assert public()["eligibility"] is None and public()["class_end"] is None
+
+    # 課表：依內容判斷格式，換檔時移除舊檔
+    def upload(content, name, **kw):
+        return client.post(f"{url}/schedule", data={"file": (io.BytesIO(content), name)},
+                           content_type="multipart/form-data", **kw)
+    folder = os.path.join(os.environ["UPLOAD_DIR"], "schedules")
+    assert not public()["has_schedule"]
+    assert client.get(f"/api/public/batches/{b['id']}/schedule").status_code == 404
+    assert upload(b"%PDF-1.4 a", "課表.pdf").status_code == 401
+    assert upload(b"<html><script>", "課表.pdf", headers=admin).status_code == 400
+    assert upload(b"%PDF-1.4 a", "課表.pdf", headers=admin).status_code == 201
+    assert upload(b"%PDF-1.4 b", "新課表.pdf", headers=admin).status_code == 201
+    assert len(os.listdir(folder)) == 1 and public()["has_schedule"]
+    res = client.get(f"/api/public/batches/{b['id']}/schedule")
+    assert res.data == b"%PDF-1.4 b" and res.mimetype == "application/pdf"
+    assert res.headers["Content-Disposition"].startswith("inline")
+    assert "schedule_path" not in public()
+    assert client.delete(f"{url}/schedule", headers=admin).status_code == 204
+    assert os.listdir(folder) == [] and not public()["has_schedule"]
+    assert client.post("/api/batches/9999/schedule", data={"file": (io.BytesIO(b"%PDF-1.4"), "a.pdf")}, headers=admin,
+                       content_type="multipart/form-data").status_code == 404
+    assert os.listdir(folder) == []
 
 
 def test_member_import_official_template(client, admin):

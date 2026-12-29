@@ -31,6 +31,11 @@ ADDED_COLUMNS = {
         ("survey_open", "INTEGER NOT NULL DEFAULT 0"),
         ("material_key", "TEXT"),
         ("term_no", "INTEGER"),
+        ("class_start", "TEXT"),
+        ("class_end", "TEXT"),
+        ("eligibility", "TEXT"),
+        ("schedule_path", "TEXT"),
+        ("schedule_name", "TEXT"),
     ],
     "instructors": [
         ("signature_path", "TEXT"),

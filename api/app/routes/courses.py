@@ -193,9 +193,8 @@ def upload_material():
     title = (request.form.get("title") or "").strip()
     if not f or not f.filename or not title:
         return jsonify({"error": "請填寫教材名稱並選擇檔案"}), 400
-    visibility = request.form.get("visibility")
-    if visibility not in ("public", "enrolled"):
-        visibility = "enrolled"
+    if not request.form.get("batch_id"):
+        return jsonify({"error": "請選擇梯次"}), 400
     filename = save_material(f)
     if not filename:
         return jsonify({"error": "不支援的檔案格式（接受 PDF、Office、ODF、ZIP、圖片）"}), 400
@@ -204,7 +203,7 @@ def upload_material():
         """INSERT INTO course_materials (batch_id, instructor_id, title, file_path, original_name, visibility)
            VALUES (?, ?, ?, ?, ?, ?)""",
         (request.form.get("batch_id") or None, request.form.get("instructor_id") or None,
-         title, filename, f.filename, visibility),
+         title, filename, f.filename, "enrolled"),
     )
     conn.commit()
     conn.close()

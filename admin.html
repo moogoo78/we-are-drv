@@ -522,9 +522,16 @@
     <!-- 課程管理 -->
     <section id="courses" class="panel-section">
       <h2>📚 課程管理</h2>
-      <p class="section-desc">課程登錄（前台「課程時程查詢」即時顯示）、課程教材上傳、課程照片上傳</p>
+      <p class="section-desc">課程登錄（前台「課程時程查詢」即時顯示）、完整課表上傳、課程教材上傳、課程照片上傳</p>
       <div class="card">
         <div class="card-header"><h3>課程時程</h3><div class="card-toolbar"><select id="course-batch" class="batch-select"></select></div></div>
+        <form class="inline-form" id="schedule-form">
+          <label class="check-label" for="schedule-file">完整課表（PDF／JPG／PNG，前台可直接點閱）</label>
+          <input type="file" name="file" id="schedule-file" accept=".pdf,.jpg,.jpeg,.png" required>
+          <button type="submit" class="btn btn-primary">上傳課表</button>
+          <span class="note-flag" id="schedule-current" style="align-self:center;"></span>
+        </form>
+        <div class="msg" id="schedule-msg" style="margin-bottom:10px;"></div>
         <form class="inline-form" id="course-add-form">
           <input type="date" name="session_date" required aria-label="日期">
           <input type="time" name="start_time" aria-label="時間">
@@ -544,15 +551,12 @@
           <div class="card-header"><h3>課程教材管理</h3></div>
           <form class="inline-form" id="material-form">
             <input type="text" name="title" placeholder="教材名稱" required>
-            <select name="batch_id" class="batch-select" data-all="不限梯次"></select>
+            <select name="batch_id" class="batch-select" required></select>
             <select name="instructor_id" class="instructor-select"><option value="">未指定講師</option></select>
-            <select name="visibility">
-              <option value="enrolled">僅該梯次學員（報名成功 QR Code 下載）</option>
-              <option value="public">公開講義（前台可下載）</option>
-            </select>
             <input type="file" name="file" required>
             <button type="submit" class="btn btn-primary">上傳</button>
           </form>
+          <p class="note-flag">僅該梯次正取學員可下載；前台不提供講義下載，改連結至消防署網站。</p>
           <div class="msg" id="material-msg"></div>
           <div id="material-qr" class="note-flag" style="margin-bottom:10px;"></div>
           <table>
@@ -758,6 +762,8 @@
             <div class="rule-row"><div class="rule-title">梯次名稱</div><input type="text" name="name" placeholder="例：115年度第5梯次" required></div>
             <div class="rule-row"><div><div class="rule-title">期別</div><div class="rule-desc">印於參訓證明「第 X 期」；未填則以梯次名稱代替</div></div><input type="number" name="term_no" min="1" placeholder="例：19"></div>
             <div class="rule-row"><div class="rule-title">上課日期</div><div><input type="date" name="start_date" required aria-label="開始"> ～ <input type="date" name="end_date" required aria-label="結束"></div></div>
+            <div class="rule-row"><div class="rule-title">每日上課時段</div><div><input type="time" name="class_start" aria-label="上課時間"> ～ <input type="time" name="class_end" aria-label="下課時間"></div></div>
+            <div class="rule-row"><div><div class="rule-title">報名資格</div><div class="rule-desc">顯示於前台梯次列表；未填則顯示「<span data-site="eligibility">年滿 18 歲、設籍基隆市</span>」</div></div><input type="text" name="eligibility" maxlength="200"></div>
             <div class="rule-row"><div class="rule-title">報名期間</div><div><input type="date" name="register_start" aria-label="報名開始"> ～ <input type="date" name="register_end" aria-label="報名截止"></div></div>
             <div class="rule-row"><div class="rule-title">上課地點</div><input type="text" name="location" placeholder="例：基隆市消防局訓練中心" data-site-attr="placeholder:training_location_example" required></div>
             <div class="rule-row"><div class="rule-title">名額上限</div><input type="number" name="capacity" min="1" placeholder="例：60" required></div>
@@ -778,8 +784,8 @@
         <div class="card-header"><h3>梯次與名額設定</h3></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>梯次</th><th>期別</th><th>上課日期</th><th>報名期間</th><th>報名／名額</th><th>名額</th><th>狀態</th><th>額滿自動關閉</th></tr></thead>
-            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="8">載入中…</td></tr></tbody>
+            <thead><tr><th>梯次</th><th>期別</th><th>上課日期／每日時段</th><th>報名資格</th><th>報名期間</th><th>報名／名額</th><th>名額</th><th>狀態</th><th>額滿自動關閉</th></tr></thead>
+            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="9">載入中…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -1009,19 +1015,21 @@
     const data = await apiFetch('/api/batches/admin');
     allBatches = data.batches || [];
     fillBatchSelects();
+    renderScheduleFile();
     const statusOpts = (s) => Object.entries(batchStatusLabel).map(([k, v]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${v}</option>`).join('');
     $('batches-admin-body').innerHTML = allBatches.length
       ? allBatches.map((b) => `<tr>
           <td>${esc(b.name)}</td>
           <td><input type="number" min="1" value="${esc(b.term_no ?? '')}" style="width:80px;" data-batch-field="term_no" data-id="${b.id}" aria-label="${esc(b.name)} 期別"></td>
-          <td>${esc(b.start_date)} ～ ${esc(b.end_date)}</td>
+          <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}<br><input type="time" value="${esc(b.class_start || '')}" data-batch-field="class_start" data-id="${b.id}" aria-label="${esc(b.name)} 上課時間"> ～ <input type="time" value="${esc(b.class_end || '')}" data-batch-field="class_end" data-id="${b.id}" aria-label="${esc(b.name)} 下課時間"></td>
+          <td><input type="text" maxlength="200" value="${esc(b.eligibility || '')}" placeholder="${esc(site('eligibility', '年滿 18 歲、設籍基隆市'))}" data-batch-field="eligibility" data-id="${b.id}" aria-label="${esc(b.name)} 報名資格"></td>
           <td style="white-space:nowrap;"><input type="date" value="${esc(String(b.register_start || '').slice(0, 10))}" data-batch-field="register_start" data-id="${b.id}" aria-label="${esc(b.name)} 報名開始"> ～ <input type="date" value="${esc(String(b.register_end || '').slice(0, 10))}" data-batch-field="register_end" data-id="${b.id}" aria-label="${esc(b.name)} 報名截止"></td>
           <td>${b.registered_count} / ${b.capacity}</td>
           <td><input type="number" min="1" value="${b.capacity}" style="width:80px;" data-batch-field="capacity" data-id="${b.id}"></td>
           <td><select data-batch-field="status" data-id="${b.id}">${statusOpts(b.status)}</select></td>
           <td><input type="checkbox" data-batch-field="auto_close" data-id="${b.id}" ${b.auto_close ? 'checked' : ''} aria-label="額滿自動關閉"></td>
         </tr>`).join('')
-      : '<tr class="empty-row"><td colspan="8">尚無梯次</td></tr>';
+      : '<tr class="empty-row"><td colspan="9">尚無梯次</td></tr>';
   }
 
   $('batches-admin-body').addEventListener('change', async (e) => {
@@ -1032,7 +1040,7 @@
     try {
       await apiFetch(`/api/batches/${el.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ [field]: value }) });
       await loadBatches();
-    } catch (err) { if (!quiet(err)) alert(err.message); }
+    } catch (err) { if (!quiet(err)) { alert(err.message); loadBatches().catch(() => {}); } }
   });
 
   $('batch-form').addEventListener('submit', async (e) => {
@@ -1516,6 +1524,34 @@
     } catch (err) { if (!quiet(err)) tbody.innerHTML = '<tr class="empty-row"><td colspan="5">載入失敗</td></tr>'; }
   }
   $('course-batch').addEventListener('change', loadCourses);
+
+  function renderScheduleFile() {
+    const b = allBatches.find((x) => String(x.id) === $('course-batch').value);
+    $('schedule-current').innerHTML = b && b.schedule_path
+      ? `目前：<a href="/api/public/batches/${b.id}/schedule" target="_blank" rel="noopener">${esc(b.schedule_name || '課表')}</a> <button type="button" class="btn" id="schedule-del">刪除</button>`
+      : '尚未上傳';
+  }
+  $('course-batch').addEventListener('change', () => { setMsg('schedule-msg', ''); renderScheduleFile(); });
+  $('schedule-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('course-batch').value;
+    if (!id) { setMsg('schedule-msg', '請先建立梯次'); return; }
+    setMsg('schedule-msg', '上傳中…', true);
+    try {
+      await apiFetch(`/api/batches/${id}/schedule`, { method: 'POST', body: new FormData(e.target) });
+      e.target.reset();
+      await loadBatches();
+      setMsg('schedule-msg', '課表已上傳', true);
+    } catch (err) { if (!quiet(err)) setMsg('schedule-msg', err.message); }
+  });
+  $('schedule-current').addEventListener('click', async (e) => {
+    if (!e.target.closest('#schedule-del') || !confirm('確定刪除此梯次的課表檔案？')) return;
+    try {
+      await apiFetch(`/api/batches/${$('course-batch').value}/schedule`, { method: 'DELETE' });
+      await loadBatches();
+      setMsg('schedule-msg', '課表已刪除', true);
+    } catch (err) { if (!quiet(err)) setMsg('schedule-msg', err.message); }
+  });
   $('course-add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = Object.fromEntries(new FormData(e.target).entries());
@@ -1546,7 +1582,7 @@
             <td><a href="#" data-mat-dl="${m.id}" data-name="${esc(m.original_name || m.title)}">${esc(m.title)}</a></td>
             <td>${esc(m.batch_name || '不限')}</td>
             <td>${esc(m.instructor_name || '—')}</td>
-            <td>${m.visibility === 'public' ? '<span class="badge badge-info">公開</span>' : '<span class="badge badge-warn">梯次學員</span>'}</td>
+            <td>${m.visibility === 'public' ? '<span class="badge badge-info">原公開講義（已停止提供）</span>' : '<span class="badge badge-warn">梯次學員</span>'}</td>
             <td><button class="btn" data-mat-del="${m.id}">刪除</button></td>
           </tr>`).join('')
         : '<tr class="empty-row"><td colspan="5">尚無教材</td></tr>';
@@ -1559,7 +1595,7 @@
   $('material-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    if (fd.get('visibility') === 'enrolled' && !fd.get('batch_id')) { setMsg('material-msg', '僅限梯次學員的教材請選擇梯次'); return; }
+    if (!fd.get('batch_id')) { setMsg('material-msg', '請選擇梯次'); return; }
     setMsg('material-msg', '上傳中…', true);
     try {
       await apiFetch('/api/admin/courses/materials', { method: 'POST', body: fd });

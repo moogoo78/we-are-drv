@@ -103,24 +103,32 @@ def _material_rows(conn, where, params):
     ).fetchall()
 
 
+@public_bp.route("/batches/<int:batch_id>/schedule", methods=["GET"])
+def get_schedule(batch_id):
+    """完整課表檔（PDF／圖片），於瀏覽器直接開啟。"""
+    conn = get_db()
+    row = conn.execute("SELECT schedule_path, schedule_name FROM batches WHERE id = ?", (batch_id,)).fetchone()
+    conn.close()
+    if not row or not row["schedule_path"]:
+        return jsonify({"error": "此梯次尚未上傳課表"}), 404
+    return send_from_directory(upload_path("schedules"), row["schedule_path"], download_name=row["schedule_name"])
+
+
 @public_bp.route("/materials", methods=["GET"])
 def list_materials():
-    """公開講義；帶 batch_id + key（報名成功後取得的 QR Code 連結）可取得該梯次學員教材。"""
+    """梯次學員教材：須帶 batch_id + key（報名成功後取得的 QR Code 連結）。不對外提供公開講義（CR-04）。"""
     batch_id = request.args.get("batch_id")
     key = request.args.get("key")
+    if not batch_id or not key:
+        return jsonify({"enrolled": [], "batch_name": None})
     conn = get_db()
-    public = [dict(r) for r in _material_rows(conn, "m.visibility = 'public'", ())]
-    enrolled = []
-    batch_name = None
-    if batch_id and key:
-        batch = conn.execute("SELECT id, name, material_key FROM batches WHERE id = ?", (batch_id,)).fetchone()
-        if not batch or batch["material_key"] != key:
-            conn.close()
-            return jsonify({"error": "教材連結無效，請確認 QR Code 是否正確"}), 403
-        batch_name = batch["name"]
-        enrolled = [dict(r) for r in _material_rows(conn, "m.visibility = 'enrolled' AND m.batch_id = ?", (batch_id,))]
+    batch = conn.execute("SELECT id, name, material_key FROM batches WHERE id = ?", (batch_id,)).fetchone()
+    if not batch or batch["material_key"] != key:
+        conn.close()
+        return jsonify({"error": "教材連結無效，請確認 QR Code 是否正確"}), 403
+    enrolled = [dict(r) for r in _material_rows(conn, "m.visibility = 'enrolled' AND m.batch_id = ?", (batch_id,))]
     conn.close()
-    return jsonify({"public": public, "enrolled": enrolled, "batch_name": batch_name})
+    return jsonify({"enrolled": enrolled, "batch_name": batch["name"]})
 
 
 @public_bp.route("/materials/<int:material_id>/download", methods=["GET"])
@@ -134,7 +142,7 @@ def download_material(material_id):
     conn.close()
     if not row:
         return jsonify({"error": "找不到教材"}), 404
-    if row["visibility"] != "public" and (not row["material_key"] or request.args.get("key") != row["material_key"]):
+    if row["visibility"] != "enrolled" or not row["material_key"] or request.args.get("key") != row["material_key"]:
         return jsonify({"error": "此教材僅限該梯次學員下載"}), 403
     return send_from_directory(upload_path("materials"), row["file_path"], as_attachment=True,
                                download_name=row["original_name"] or row["file_path"])

@@ -22,6 +22,8 @@ def _load():
         raise RuntimeError(f"{path} 缺少縣市設定欄位：{', '.join(missing)}")
     cfg.setdefault("training_location", f"{cfg['city']}消防局訓練中心")
     cfg.setdefault("cert_agency", f"{cfg['city']}消防局")  # 參訓證明公版上的機關名稱
+    cfg.setdefault("eligibility", f"年滿 18 歲、設籍{cfg['city']}")  # 各梯次未另填時的報名資格
+    cfg.setdefault("nfa_materials_url", "https://rtp.nfa.gov.tw/dp/download")
     cfg["program"] = f"{cfg['city']}防災士培訓"
     cfg["site_name"] = f"{cfg['program']}報名系統"
     cfg["phone_ext"] = f"{cfg['phone']} 分機 {cfg['ext']}" if cfg.get("ext") else cfg["phone"]
@@ -39,7 +41,7 @@ DISTRICTS = SITE["districts"]
 PUBLIC_KEYS = (
     "city", "agency", "unit", "phone", "ext", "phone_ext", "tel_uri", "fax", "hours", "address",
     "address_example", "home_phone_example", "training_location", "training_location_example",
-    "program", "site_name", "contact",
+    "program", "site_name", "contact", "eligibility", "nfa_materials_url",
 )
 
 

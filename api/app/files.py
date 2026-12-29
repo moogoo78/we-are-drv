@@ -37,6 +37,19 @@ def save_material(file):
     return filename
 
 
+def save_schedule(file):
+    """課表檔：PDF 或圖片，民眾可直接在瀏覽器開啟。依檔案內容判斷格式，回傳檔名或 None。"""
+    head = file.stream.read(8)
+    file.stream.seek(0)
+    ext = next((e for magic, e in ((b"%PDF-", ".pdf"), (b"\xff\xd8\xff", ".jpg"), (b"\x89PNG\r\n\x1a\n", ".png"))
+                if head.startswith(magic)), None)
+    if not ext:
+        return None
+    filename = new_filename(ext)
+    file.save(upload_path("schedules", filename))
+    return filename
+
+
 def remove_file(subdir, filename):
     if not filename:
         return

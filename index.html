@@ -357,7 +357,8 @@
           <tr>
             <th scope="col">梯次</th>
             <th scope="col">線上報名</th>
-            <th scope="col">上課日期</th>
+            <th scope="col">上課起訖時段</th>
+            <th scope="col">報名資格</th>
             <th scope="col">地點</th>
             <th scope="col">名額</th>
             <th scope="col">報名狀態</th>
@@ -365,7 +366,7 @@
           </tr>
         </thead>
         <tbody id="sessions-body">
-          <tr><td colspan="7">梯次資訊載入中…</td></tr>
+          <tr><td colspan="8">梯次資訊載入中…</td></tr>
         </tbody>
       </table>
     </div>
@@ -405,7 +406,7 @@
       <h2 id="downloads">法規與文件下載</h2>
       <ul class="dl-list">
         <li><a href="#">防災士培訓及認證管理要點</a><span class="meta">PDF・240KB</span></li>
-        <li><a href="#">第 4 梯次課程表</a><span class="meta">PDF・180KB</span></li>
+        <li><a href="https://rtp.nfa.gov.tw/dp/download" data-site-attr="href:nfa_materials_url" target="_blank" rel="noopener">防災士教材最新檔案</a><span class="meta">內政部消防署網站</span></li>
         <li><a href="#">個人資料蒐集告知暨同意書</a><span class="meta">PDF・120KB</span></li>
         <li><a href="/my">參訓證明</a><span class="meta">登入後下載</span></li>
         <li><a href="#">證照遺失補發申請書</a><span class="meta">ODT・58KB</span></li>
@@ -466,6 +467,7 @@
     if (re && today() > re) return 'ended';
     return 'open';
   }
+  const classTime = (b) => [b.class_start, b.class_end].filter(Boolean).join('～');
   const registerUrl = (b) => `/register?batch=${encodeURIComponent(b.id)}`;
   const annCat = {
     register: ['tag-notice', '報名公告'],
@@ -544,7 +546,7 @@
       const batches = data.batches || [];
       renderCurrent(batches);
       if (!batches.length) {
-        tbody.innerHTML = '<tr><td colspan="7">目前尚無梯次資訊</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8">目前尚無梯次資訊</td></tr>';
         return;
       }
       tbody.innerHTML = batches.map((b, i) => {
@@ -555,17 +557,18 @@
           <tr${i % 2 ? ' class="alt"' : ''}>
             <td style="font-weight:700;white-space:nowrap;">${esc(b.name)}</td>
             <td style="white-space:nowrap;">${state === 'open' ? `<a href="${registerUrl(b)}" class="btn btn-solid" aria-label="${esc(b.name)} 我要報名">我要報名</a>` : '—'}</td>
-            <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}</td>
+            <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}${classTime(b) ? `<br>每日 ${esc(classTime(b))}` : ''}</td>
+            <td style="min-width:140px;">${esc(b.eligibility || site('eligibility', '年滿 18 歲、設籍基隆市'))}</td>
             <td>${esc(b.location)}</td>
             <td style="white-space:nowrap;">${esc(b.capacity)} 人</td>
             <td style="white-space:nowrap;"><span class="status-pill ${cls}">${esc(label)}</span></td>
-            <td style="white-space:nowrap;"><a href="/courses?batch=${id}#schedule" aria-label="${esc(b.name)} 課程表">課程表</a></td>
+            <td style="white-space:nowrap;">${b.has_schedule ? `<a href="/api/public/batches/${id}/schedule" target="_blank" rel="noopener" aria-label="${esc(b.name)} 完整課表（另開新視窗）">完整課表</a><br>` : ''}<a href="/courses?batch=${id}#schedule" aria-label="${esc(b.name)} 課程時程">課程時程</a></td>
           </tr>
         `;
       }).join('');
     })
     .catch(() => {
-      document.getElementById('sessions-body').innerHTML = '<tr><td colspan="7">梯次資訊載入失敗</td></tr>';
+      document.getElementById('sessions-body').innerHTML = '<tr><td colspan="8">梯次資訊載入失敗</td></tr>';
       document.getElementById('st-status').textContent = '資訊載入失敗';
       document.getElementById('hero-text').textContent = '梯次資訊載入失敗，請重新整理頁面。';
     });

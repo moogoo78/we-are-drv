@@ -1,10 +1,12 @@
 import json
+import re
 import secrets
 
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth, require_role
 from ..db import get_db
+from ..files import remove_file, save_schedule
 from ..log import log_action
 
 batches_bp = Blueprint("batches", __name__)
@@ -12,6 +14,7 @@ batches_bp = Blueprint("batches", __name__)
 EDITABLE_FIELDS = (
     "name", "start_date", "end_date", "location", "capacity", "register_start", "register_end",
     "status", "auto_close", "quiz_open", "survey_open", "term_no",
+    "class_start", "class_end", "eligibility",
 )
 FLAG_FIELDS = ("auto_close", "quiz_open", "survey_open")
 ALLOWED_STATUS = {"upcoming", "open", "full", "closed"}
@@ -27,12 +30,34 @@ def parse_term_no(value):
     return int(text)
 
 
+def clean_details(data):
+    """檢查並整理期別、上課時段與報名資格；格式錯誤時拋出 ValueError。"""
+    out = {}
+    if "term_no" in data:
+        out["term_no"] = parse_term_no(data["term_no"])
+    for k in ("class_start", "class_end"):
+        if k in data:
+            v = str(data[k] or "").strip()
+            if v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+                raise ValueError("上課時段格式錯誤，請填 時:分")
+            out[k] = v or None
+    if "eligibility" in data:
+        out["eligibility"] = str(data["eligibility"] or "").strip()[:200] or None
+    return out
+
+
+def check_class_time(start, end):
+    if start and end and end <= start:
+        raise ValueError("下課時間須晚於上課時間")
+
+
 @batches_bp.route("", methods=["GET"])
 def list_batches():
     conn = get_db()
     rows = conn.execute(
         """SELECT b.id, b.name, b.start_date, b.end_date, b.location, b.capacity, b.status,
                   b.register_start, b.register_end, b.auto_close, b.quiz_open, b.survey_open,
+                  b.class_start, b.class_end, b.eligibility, b.schedule_path IS NOT NULL AS has_schedule,
                   (SELECT COUNT(*) FROM registrations r
                      WHERE r.batch_id = b.id AND r.status IN ('pending', 'approved')) AS registered_count
            FROM batches b
@@ -51,20 +76,21 @@ def create_batch():
     if not all(data.get(f) for f in required):
         return jsonify({"error": "請填寫梯次名稱、日期、地點與名額"}), 400
     try:
-        term_no = parse_term_no(data.get("term_no"))
+        details = clean_details(data)
+        check_class_time(details.get("class_start"), details.get("class_end"))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
     conn = get_db()
     cur = conn.execute(
         """INSERT INTO batches (name, start_date, end_date, location, capacity, register_start, register_end, status,
-                                auto_close, material_key, term_no)
-           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?)""",
+                                auto_close, material_key, term_no, class_start, class_end, eligibility)
+           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?, ?, ?, ?)""",
         (
             data["name"], data["start_date"], data["end_date"], data["location"], data["capacity"],
             data.get("register_start") or None, data.get("register_end") or None, data.get("status") or None,
             1 if data.get("auto_close") in (True, 1, "1", "true", "on") else 0, secrets.token_urlsafe(12),
-            term_no,
+            *(details.get(k) for k in ("term_no", "class_start", "class_end", "eligibility")),
         ),
     )
     conn.commit()
@@ -89,12 +115,12 @@ def update_batch(batch_id):
         conn.close()
         return jsonify({"error": "無效的梯次狀態"}), 400
     fields = {k: data[k] for k in EDITABLE_FIELDS if k in data}
-    if "term_no" in fields:
-        try:
-            fields["term_no"] = parse_term_no(fields["term_no"])
-        except ValueError as e:
-            conn.close()
-            return jsonify({"error": str(e)}), 400
+    try:
+        fields.update(clean_details(data))
+        check_class_time(fields.get("class_start", existing["class_start"]), fields.get("class_end", existing["class_end"]))
+    except ValueError as e:
+        conn.close()
+        return jsonify({"error": str(e)}), 400
     for k in FLAG_FIELDS:
         if k in fields:
             fields[k] = 1 if fields[k] in (True, 1, "1", "true", "on") else 0
@@ -106,6 +132,49 @@ def update_batch(batch_id):
     conn.close()
     log_action(g.user["name"], "更新梯次", f"梯次 #{batch_id} → {json.dumps(data, ensure_ascii=False)}")
     return jsonify({"batch": dict(batch)})
+
+
+def _replace_schedule(batch_id, new_path, new_name):
+    """更新課表檔並移除舊檔；找不到梯次時回傳 None，否則回傳梯次名稱。"""
+    conn = get_db()
+    row = conn.execute("SELECT name, schedule_path FROM batches WHERE id = ?", (batch_id,)).fetchone()
+    if row:
+        conn.execute("UPDATE batches SET schedule_path = ?, schedule_name = ? WHERE id = ?", (new_path, new_name, batch_id))
+        conn.commit()
+    conn.close()
+    if not row:
+        return None
+    remove_file("schedules", row["schedule_path"])
+    return row["name"]
+
+
+@batches_bp.route("/<int:batch_id>/schedule", methods=["POST"])
+@require_auth
+@require_role("admin", "staff")
+def upload_schedule(batch_id):
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "請選擇課表檔案"}), 400
+    filename = save_schedule(file)
+    if not filename:
+        return jsonify({"error": "課表僅接受 PDF、JPG 或 PNG"}), 400
+    name = _replace_schedule(batch_id, filename, file.filename)
+    if name is None:
+        remove_file("schedules", filename)
+        return jsonify({"error": "找不到梯次"}), 404
+    log_action(g.user["name"], "上傳課表", f"{name}：{file.filename}")
+    return jsonify({"ok": True}), 201
+
+
+@batches_bp.route("/<int:batch_id>/schedule", methods=["DELETE"])
+@require_auth
+@require_role("admin", "staff")
+def delete_schedule(batch_id):
+    name = _replace_schedule(batch_id, None, None)
+    if name is None:
+        return jsonify({"error": "找不到梯次"}), 404
+    log_action(g.user["name"], "刪除課表", name)
+    return "", 204
 
 
 @batches_bp.route("/admin", methods=["GET"])

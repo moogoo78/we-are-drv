@@ -205,7 +205,7 @@
     <ul>
       <li><a href="#schedule">課程時程查詢</a></li>
       <li><a href="#instructors">講師查詢</a></li>
-      <li><a href="#materials">講義下載</a></li>
+      <li><a href="#materials">課程教材</a></li>
       <li><a href="#photos">課程實況</a></li>
     </ul>
   </nav>
@@ -217,6 +217,7 @@
       <label for="batch-select">梯次</label>
       <select id="batch-select" class="select"><option value="">載入中…</option></select>
     </div>
+    <div id="batch-info"></div>
     <div id="schedule-body" aria-live="polite"><p class="empty-hint">課程時程載入中…</p></div>
   </section>
 
@@ -226,10 +227,10 @@
   </section>
 
   <section id="materials" class="block" aria-labelledby="materials-title">
-    <div class="section-head"><h2 id="materials-title">講義下載</h2></div>
+    <div class="section-head"><h2 id="materials-title">課程教材</h2></div>
     <div id="enrolled-body"></div>
-    <h3 style="margin:0 0 8px;font-size:20px;color:var(--text-heading);">公開講義</h3>
-    <div id="materials-body"><p class="empty-hint">講義載入中…</p></div>
+    <p style="margin:0;">防災士課程教材由內政部消防署統一編訂，最新檔案請至消防署網站查看：<br>
+      <a href="https://rtp.nfa.gov.tw/dp/download" data-site-attr="href:nfa_materials_url" target="_blank" rel="noopener">內政部消防署　防災士培訓相關資料下載（另開新視窗）</a></p>
   </section>
 
   <section id="photos" class="block" aria-labelledby="photos-title">
@@ -284,8 +285,19 @@
   const photoSelect = document.getElementById('photo-batch');
   const scheduleBody = document.getElementById('schedule-body');
 
+  let allBatches = [];
+  function renderBatchInfo(id) {
+    const b = allBatches.find((x) => String(x.id) === id);
+    const time = b ? [b.class_start, b.class_end].filter(Boolean).join('～') : '';
+    document.getElementById('batch-info').innerHTML = !b ? '' : `
+      <p style="margin:0 0 16px;">上課日期：${esc(b.start_date)} ～ ${esc(b.end_date)}${time ? `，每日 ${esc(time)}` : ''}<br>
+        報名資格：${esc(b.eligibility || site('eligibility', '年滿 18 歲、設籍基隆市'))}
+        ${b.has_schedule ? `<br><a href="/api/public/batches/${encodeURIComponent(b.id)}/schedule" target="_blank" rel="noopener">開啟完整課表（另開新視窗）</a>` : ''}</p>`;
+  }
+
   async function loadSchedule() {
     const id = batchSelect.value;
+    renderBatchInfo(id);
     if (!id) { scheduleBody.innerHTML = empty('目前尚無梯次資料'); return; }
     scheduleBody.innerHTML = empty('課程時程載入中…');
     try {
@@ -318,6 +330,7 @@
   async function loadBatches() {
     try {
       const { batches = [] } = await getJSON('/api/batches');
+      allBatches = batches;
       const sorted = [...batches].sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)));
       if (!sorted.length) {
         batchSelect.innerHTML = '<option value="">目前尚無梯次</option>';
@@ -366,30 +379,25 @@
     }
   }
 
-  // 3. 講義
+  // 3. 梯次學員教材（以 QR Code 連結開啟時顯示）
   function fileItems(list, keyParam) {
     return `<ul class="file-list">${list.map((m) => {
-      const href = `/api/public/materials/${encodeURIComponent(m.id)}/download${keyParam ? `?key=${encodeURIComponent(keyParam)}` : ''}`;
+      const href = `/api/public/materials/${encodeURIComponent(m.id)}/download?key=${encodeURIComponent(keyParam)}`;
       const meta = [m.batch_name, m.instructor_name && `講師 ${m.instructor_name}`, datePart(m.created_at)].filter(Boolean).map(esc).join('・');
       return `<li><a href="${href}" download>${esc(m.title || m.original_name)}</a><span class="meta">${meta}</span></li>`;
     }).join('')}</ul>`;
   }
   async function loadMaterials() {
-    const pubBox = document.getElementById('materials-body');
     const enrBox = document.getElementById('enrolled-body');
-    const keyed = paramBatch && materialKey;
+    if (!paramBatch || !materialKey) return;
     let data;
     try {
-      data = await getJSON(keyed
-        ? `/api/public/materials?batch_id=${encodeURIComponent(paramBatch)}&key=${encodeURIComponent(materialKey)}`
-        : '/api/public/materials');
+      data = await getJSON(`/api/public/materials?batch_id=${encodeURIComponent(paramBatch)}&key=${encodeURIComponent(materialKey)}`);
     } catch (e) {
-      if (keyed) {
-        enrBox.innerHTML = `<div class="form-msg error" role="alert" style="margin-bottom:24px;">${esc(e.message)}</div>`;
-        try { data = await getJSON('/api/public/materials'); } catch (e2) { pubBox.innerHTML = empty(e2.message); return; }
-      } else { pubBox.innerHTML = empty(e.message); return; }
+      enrBox.innerHTML = `<div class="form-msg error" role="alert" style="margin-bottom:24px;">${esc(e.message)}</div>`;
+      return;
     }
-    if (keyed && data.batch_name) {
+    if (data.batch_name) {
       const enrolled = data.enrolled || [];
       enrBox.innerHTML = `
         <div class="enrolled-box" role="region" aria-label="${esc(data.batch_name)} 學員教材">
@@ -398,8 +406,6 @@
           ${enrolled.length ? fileItems(enrolled, materialKey) : empty('本梯次尚未上傳學員教材')}
         </div>`;
     }
-    const pub = data.public || [];
-    pubBox.innerHTML = pub.length ? fileItems(pub) : empty('目前尚無公開講義');
   }
 
   // 4. 課程實況
