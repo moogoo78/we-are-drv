@@ -112,7 +112,7 @@ def _member_from_record(rec):
         district = district or d
         village = village or v
     specialty = _pick(rec, "專長")
-    willing = _pick(rec, "參與防災工作意願", "是否可支援", "災時支援")
+    willing = _pick(rec, "參與防災工作意願", "是否可支援", "災時支援", "意願")
     return {
         "name": _pick(rec, "姓名"),
         "id_number": id_number or None,

@@ -210,6 +210,30 @@ def test_member_import_official_template(client, admin):
         ("1970-01-02", "2023-05-20", "信義區", "孝忠里", 1)
 
 
+def test_member_import_city_roster(client, admin):
+    """消防局年度名冊：意願欄位標題僅為「意願」，值為 有／無。"""
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["", "", "", "", "", "完訓日期(發證日期)", "", "", "", "", "出生日期"])
+    ws.merge_cells("F1:H1")
+    ws.merge_cells("K1:M1")
+    ws.append(["上線", "意願", "證書編號", "姓名", "培訓計畫名稱", "年\n(西元)", "月", "日", "培訓單位", "身分證字號",
+               "年\n(西元)", "月", "日", "性別", "居住地址"])
+    for name, id_number, will in (("林有意", "D123456789", "有"), ("林無意", "E123456789", "無")):
+        ws.append([1, will, "C-" + id_number, name, "115年第1期", 2026, 5, 20, "基隆市消防局", id_number,
+                   1970, 1, 2, "男", "基隆市信義區孝忠里3號"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    res = client.post("/api/admin/members/import", data={"file": (buf, "city.xlsx")}, headers=admin,
+                      content_type="multipart/form-data").get_json()
+    assert res["inserted"] == 2, res
+    for name, willing in (("林有意", 1), ("林無意", 0)):
+        m = client.get(f"/api/admin/members?q={name}", headers=admin).get_json()["members"][0]
+        assert (m["support_willing"], m["trained_on"], m["birth_date"]) == (willing, "2026-05-20", "1970-01-02")
+
+
 def test_announcements(client, admin):
     client.post("/api/admin/announcements", json={"title": "未來公告", "published_at": "2999-01-01"}, headers=admin)
     client.post("/api/admin/announcements", json={"title": "今日公告", "category": "change"}, headers=admin)
