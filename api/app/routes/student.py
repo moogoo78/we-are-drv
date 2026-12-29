@@ -2,6 +2,8 @@
 import json
 import re
 import sqlite3
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, g, jsonify, request
 
@@ -9,6 +11,7 @@ from ..auth import require_student, sign_student_token
 from ..db import get_db
 from ..geo import is_valid_village
 from ..members import json_list
+from ..site import SITE
 from .. import survey_def
 
 student_bp = Blueprint("student", __name__)
@@ -31,6 +34,36 @@ def _own_registration(conn, reg_id):
            WHERE r.id = ? AND r.id_number = ?""",
         (reg_id, g.student["sub"]),
     ).fetchone()
+
+
+def _attendance_proof(r):
+    """參訓證明（CR-12）：完訓即可自行下載，不需申請、無期限。
+
+    公版內容載明「全程完成課程並完成學科及術科測驗」，因此條件為已報到、課程已結束，
+    且學科與術科成績皆已登錄（不論合格與否）。回傳 (證明內容, 尚缺項目)。
+    """
+    if r["status"] != "approved":
+        return None, []
+    missing = []
+    if datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat() < r["end_date"][:10]:
+        missing.append("課程尚未結束")
+    if not r["checked_in"]:
+        missing.append("尚未登錄報到")
+    if r["written_passed"] is None:
+        missing.append("尚未登錄學科測驗結果")
+    if r["practical_passed"] is None:
+        missing.append("尚未登錄術科測驗結果")
+    if missing:
+        return None, missing
+    return {
+        "name": r["name"],
+        "id_number": r["id_number"],
+        "agency": SITE["cert_agency"],
+        "start_date": r["start_date"][:10],
+        "end_date": r["end_date"][:10],
+        # 未設定期別時以梯次名稱代替「第 X 期」
+        "term": f"第{r['term_no']}期" if r["term_no"] else r["batch_name"],
+    }, []
 
 
 def _setting(conn, key, default):
@@ -64,7 +97,7 @@ def overview():
     conn = get_db()
     regs = conn.execute(
         """SELECT r.*, b.name AS batch_name, b.start_date, b.end_date, b.location, b.quiz_open, b.survey_open,
-                  b.material_key,
+                  b.material_key, b.term_no,
                   (SELECT passed FROM quiz_attempts q WHERE q.registration_id = r.id) AS quiz_passed,
                   (SELECT COUNT(*) FROM quiz_attempts q WHERE q.registration_id = r.id) AS quiz_submitted,
                   (SELECT COUNT(*) FROM survey_responses s WHERE s.registration_id = r.id) AS survey_submitted
@@ -82,9 +115,7 @@ def overview():
     ).fetchall()
     apps = conn.execute(
         """SELECT a.id, a.kind, a.reason, a.status, a.admin_note, a.created_at, a.handled_at,
-                  r.id AS registration_id, r.name, r.checked_in, b.name AS batch_name, b.start_date, b.end_date,
-                  b.location,
-                  (SELECT COALESCE(SUM(hours), 0) FROM course_sessions cs WHERE cs.batch_id = b.id) AS total_hours
+                  r.id AS registration_id, b.name AS batch_name
            FROM applications a JOIN registrations r ON r.id = a.registration_id
            JOIN batches b ON b.id = r.batch_id
            WHERE r.id_number = ? ORDER BY a.created_at DESC""",
@@ -95,6 +126,7 @@ def overview():
     registrations = []
     for r in regs:
         approved = r["status"] == "approved"
+        proof, proof_missing = _attendance_proof(r)
         registrations.append({
             "id": r["id"],
             "reg_no": r["reg_no"],
@@ -115,6 +147,8 @@ def overview():
             "survey_available": bool(approved and r["survey_open"] and not r["survey_submitted"]),
             "survey_submitted": bool(r["survey_submitted"]),
             "material_key": r["material_key"] if approved else None,
+            "proof": proof,
+            "proof_missing": proof_missing,
         })
     latest = regs[0] if regs else None
     profile = None
@@ -257,14 +291,14 @@ def submit_survey(reg_id):
     return jsonify({"ok": True}), 201
 
 
-# ---- 證照遺失補發／參訓證明申請 ----
+# ---- 證照遺失補發申請（參訓證明改由學員自行下載，見 _attendance_proof） ----
 
 @student_bp.route("/applications", methods=["POST"])
 @require_student
 def create_application():
     data = request.get_json(silent=True) or {}
     kind = data.get("kind")
-    if kind not in ("reissue", "attendance_proof"):
+    if kind != "reissue":
         return jsonify({"error": "無效的申請類型"}), 400
     try:
         reg_id = int(data.get("registration_id"))
@@ -275,13 +309,12 @@ def create_application():
     if not reg or reg["status"] != "approved":
         conn.close()
         return jsonify({"error": "僅錄取梯次可提出申請"}), 400
-    if kind == "reissue":
-        cert = conn.execute(
-            "SELECT apply_status FROM certificates WHERE registration_id = ?", (reg_id,)
-        ).fetchone()
-        if not cert or cert["apply_status"] != "issued":
-            conn.close()
-            return jsonify({"error": "此梯次尚未核發證照，無法申請補發"}), 400
+    cert = conn.execute(
+        "SELECT apply_status FROM certificates WHERE registration_id = ?", (reg_id,)
+    ).fetchone()
+    if not cert or cert["apply_status"] != "issued":
+        conn.close()
+        return jsonify({"error": "此梯次尚未核發證照，無法申請補發"}), 400
     dupe = conn.execute(
         "SELECT 1 FROM applications WHERE registration_id = ? AND kind = ? AND status IN ('pending', 'processing')",
         (reg_id, kind),

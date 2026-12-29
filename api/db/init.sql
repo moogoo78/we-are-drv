@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS batches (
   quiz_open INTEGER NOT NULL DEFAULT 0,
   survey_open INTEGER NOT NULL DEFAULT 0,
   material_key TEXT,
+  term_no INTEGER,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

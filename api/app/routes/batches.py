@@ -11,10 +11,20 @@ batches_bp = Blueprint("batches", __name__)
 
 EDITABLE_FIELDS = (
     "name", "start_date", "end_date", "location", "capacity", "register_start", "register_end",
-    "status", "auto_close", "quiz_open", "survey_open",
+    "status", "auto_close", "quiz_open", "survey_open", "term_no",
 )
 FLAG_FIELDS = ("auto_close", "quiz_open", "survey_open")
 ALLOWED_STATUS = {"upcoming", "open", "full", "closed"}
+
+
+def parse_term_no(value):
+    """期別（參訓證明「第 X 期」）：正整數，未填為 None。"""
+    text = str(value if value is not None else "").strip()
+    if not text:
+        return None
+    if not (text.isascii() and text.isdigit() and 0 < int(text) < 10000):
+        raise ValueError("期別請填正整數")
+    return int(text)
 
 
 @batches_bp.route("", methods=["GET"])
@@ -40,16 +50,21 @@ def create_batch():
     required = ["name", "start_date", "end_date", "location", "capacity"]
     if not all(data.get(f) for f in required):
         return jsonify({"error": "請填寫梯次名稱、日期、地點與名額"}), 400
+    try:
+        term_no = parse_term_no(data.get("term_no"))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
     conn = get_db()
     cur = conn.execute(
         """INSERT INTO batches (name, start_date, end_date, location, capacity, register_start, register_end, status,
-                                auto_close, material_key)
-           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?)""",
+                                auto_close, material_key, term_no)
+           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?)""",
         (
             data["name"], data["start_date"], data["end_date"], data["location"], data["capacity"],
             data.get("register_start") or None, data.get("register_end") or None, data.get("status") or None,
             1 if data.get("auto_close") in (True, 1, "1", "true", "on") else 0, secrets.token_urlsafe(12),
+            term_no,
         ),
     )
     conn.commit()
@@ -74,6 +89,12 @@ def update_batch(batch_id):
         conn.close()
         return jsonify({"error": "無效的梯次狀態"}), 400
     fields = {k: data[k] for k in EDITABLE_FIELDS if k in data}
+    if "term_no" in fields:
+        try:
+            fields["term_no"] = parse_term_no(fields["term_no"])
+        except ValueError as e:
+            conn.close()
+            return jsonify({"error": str(e)}), 400
     for k in FLAG_FIELDS:
         if k in fields:
             fields[k] = 1 if fields[k] in (True, 1, "1", "true", "on") else 0

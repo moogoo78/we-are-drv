@@ -117,9 +117,31 @@ def test_full_training_flow(client, admin):
                         "rating": lambda q: 5, "text": lambda q: ""}[q["type"]](q)
     assert client.post(f"/api/me/survey/{reg['id']}", json={"answers": ans}, headers=student).status_code == 201
 
+    # 參訓證明：報到與術科結果未登錄前不開放
+    mine = client.get("/api/me/overview", headers=student).get_json()["registrations"][0]
+    assert mine["proof"] is None and mine["proof_missing"] == ["尚未登錄報到", "尚未登錄術科測驗結果"]
+
     # 報到、術科
-    client.patch(f"/api/registrations/{reg['id']}/training", json={"checked_in": True, "practical_passed": True},
+    client.patch(f"/api/registrations/{reg['id']}/training", json={"checked_in": True, "practical_passed": False},
                  headers=admin)
+
+    # 完訓即可下載（不論合格與否）；未設定期別時用梯次名稱
+    def my_proof():
+        return client.get("/api/me/overview", headers=student).get_json()["registrations"][0]
+    proof = my_proof()["proof"]
+    assert (proof["name"], proof["id_number"], proof["agency"]) == ("王小明", "A123456789", "基隆市消防局")
+    assert proof["term"] == mine["batch_name"]
+    for bad in ("abc", 0, -1, 1.5):
+        assert client.patch(f"/api/batches/{batch_id}", json={"term_no": bad}, headers=admin).status_code == 400
+    client.patch(f"/api/batches/{batch_id}", json={"term_no": "19"}, headers=admin)
+    assert my_proof()["proof"]["term"] == "第19期"
+    # 課程結束前不開放
+    end_date = mine["end_date"]
+    client.patch(f"/api/batches/{batch_id}", json={"end_date": "2999-01-01"}, headers=admin)
+    assert my_proof()["proof"] is None and my_proof()["proof_missing"] == ["課程尚未結束"]
+    client.patch(f"/api/batches/{batch_id}", json={"end_date": end_date, "term_no": None}, headers=admin)
+    assert my_proof()["proof"]["term"] == mine["batch_name"]
+    client.patch(f"/api/registrations/{reg['id']}/training", json={"practical_passed": True}, headers=admin)
 
     # 證照：申請中 → 已核發 → 列入防災士名冊
     cert = client.post("/api/admin/certs", json={"reg_no": reg_no}, headers=admin).get_json()["certificate"]
@@ -131,12 +153,12 @@ def test_full_training_flow(client, admin):
     assert stats["by_village"][0]["village"] == "樂一里"
     assert len(client.get("/api/admin/certs/unclaimed", headers=admin).get_json()["certificates"]) == 1
 
-    # 學員申請補發、參訓證明
-    for kind in ("reissue", "attendance_proof"):
+    # 學員申請補發；參訓證明改為自行下載，不再受理申請
+    for kind, code in (("reissue", 201), ("attendance_proof", 400)):
         assert client.post("/api/me/applications", json={"registration_id": reg["id"], "kind": kind},
-                           headers=student).status_code == 201
+                           headers=student).status_code == code
     apps = client.get("/api/admin/applications", headers=admin).get_json()["applications"]
-    assert len(apps) == 2
+    assert len(apps) == 1
     client.patch(f"/api/admin/applications/{apps[0]['id']}", json={"status": "done"}, headers=admin)
 
     # 通知（未設定 SMTP → 待發送）

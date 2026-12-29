@@ -21,6 +21,7 @@ def _load():
     if missing:
         raise RuntimeError(f"{path} 缺少縣市設定欄位：{', '.join(missing)}")
     cfg.setdefault("training_location", f"{cfg['city']}消防局訓練中心")
+    cfg.setdefault("cert_agency", f"{cfg['city']}消防局")  # 參訓證明公版上的機關名稱
     cfg["program"] = f"{cfg['city']}防災士培訓"
     cfg["site_name"] = f"{cfg['program']}報名系統"
     cfg["phone_ext"] = f"{cfg['phone']} 分機 {cfg['ext']}" if cfg.get("ext") else cfg["phone"]

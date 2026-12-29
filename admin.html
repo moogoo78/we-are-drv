@@ -756,6 +756,7 @@
           <div class="card-header"><h3>梯次建立</h3></div>
           <form id="batch-form">
             <div class="rule-row"><div class="rule-title">梯次名稱</div><input type="text" name="name" placeholder="例：115年度第5梯次" required></div>
+            <div class="rule-row"><div><div class="rule-title">期別</div><div class="rule-desc">印於參訓證明「第 X 期」；未填則以梯次名稱代替</div></div><input type="number" name="term_no" min="1" placeholder="例：19"></div>
             <div class="rule-row"><div class="rule-title">上課日期</div><div><input type="date" name="start_date" required aria-label="開始"> ～ <input type="date" name="end_date" required aria-label="結束"></div></div>
             <div class="rule-row"><div class="rule-title">報名期間</div><div><input type="date" name="register_start" aria-label="報名開始"> ～ <input type="date" name="register_end" aria-label="報名截止"></div></div>
             <div class="rule-row"><div class="rule-title">上課地點</div><input type="text" name="location" placeholder="例：基隆市消防局訓練中心" data-site-attr="placeholder:training_location_example" required></div>
@@ -777,8 +778,8 @@
         <div class="card-header"><h3>梯次與名額設定</h3></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>梯次</th><th>上課日期</th><th>報名期間</th><th>報名／名額</th><th>名額</th><th>狀態</th><th>額滿自動關閉</th></tr></thead>
-            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="7">載入中…</td></tr></tbody>
+            <thead><tr><th>梯次</th><th>期別</th><th>上課日期</th><th>報名期間</th><th>報名／名額</th><th>名額</th><th>狀態</th><th>額滿自動關閉</th></tr></thead>
+            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="8">載入中…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -1012,6 +1013,7 @@
     $('batches-admin-body').innerHTML = allBatches.length
       ? allBatches.map((b) => `<tr>
           <td>${esc(b.name)}</td>
+          <td><input type="number" min="1" value="${esc(b.term_no ?? '')}" style="width:80px;" data-batch-field="term_no" data-id="${b.id}" aria-label="${esc(b.name)} 期別"></td>
           <td>${esc(b.start_date)} ～ ${esc(b.end_date)}</td>
           <td style="white-space:nowrap;"><input type="date" value="${esc(String(b.register_start || '').slice(0, 10))}" data-batch-field="register_start" data-id="${b.id}" aria-label="${esc(b.name)} 報名開始"> ～ <input type="date" value="${esc(String(b.register_end || '').slice(0, 10))}" data-batch-field="register_end" data-id="${b.id}" aria-label="${esc(b.name)} 報名截止"></td>
           <td>${b.registered_count} / ${b.capacity}</td>
@@ -1019,7 +1021,7 @@
           <td><select data-batch-field="status" data-id="${b.id}">${statusOpts(b.status)}</select></td>
           <td><input type="checkbox" data-batch-field="auto_close" data-id="${b.id}" ${b.auto_close ? 'checked' : ''} aria-label="額滿自動關閉"></td>
         </tr>`).join('')
-      : '<tr class="empty-row"><td colspan="7">尚無梯次</td></tr>';
+      : '<tr class="empty-row"><td colspan="8">尚無梯次</td></tr>';
   }
 
   $('batches-admin-body').addEventListener('change', async (e) => {

@@ -30,6 +30,7 @@ ADDED_COLUMNS = {
         ("quiz_open", "INTEGER NOT NULL DEFAULT 0"),
         ("survey_open", "INTEGER NOT NULL DEFAULT 0"),
         ("material_key", "TEXT"),
+        ("term_no", "INTEGER"),
     ],
     "instructors": [
         ("signature_path", "TEXT"),

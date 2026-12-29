@@ -268,7 +268,7 @@
           <li>查詢報名錄取、報到與測驗結果</li>
           <li>查詢證照申請進度、申請遺失補發</li>
           <li>填寫課程滿意度問卷、參加線上測驗</li>
-          <li>申請參訓證明、下載每梯次教材</li>
+          <li>下載參訓證明與每梯次教材</li>
         </ul>
         <p style="margin:0;" class="hint-text">請使用報名時填寫的身分證字號、出生年月日及手機號碼登入。登入狀態於關閉瀏覽器分頁或 2 小時後失效。</p>
       </div>
@@ -285,7 +285,7 @@
         <button type="button" role="tab" id="tab-certs" aria-controls="panel-certs" data-panel="certs"><span class="n">3</span><span>證照管理</span></button>
         <button type="button" role="tab" id="tab-survey" aria-controls="panel-survey" data-panel="survey"><span class="n">4</span><span>課程滿意度問卷</span></button>
         <button type="button" role="tab" id="tab-quiz" aria-controls="panel-quiz" data-panel="quiz"><span class="n">5</span><span>線上測驗</span></button>
-        <button type="button" role="tab" id="tab-proof" aria-controls="panel-proof" data-panel="proof"><span class="n">6</span><span>申請參訓證明</span></button>
+        <button type="button" role="tab" id="tab-proof" aria-controls="panel-proof" data-panel="proof"><span class="n">6</span><span>參訓證明下載</span></button>
         <button type="button" role="tab" id="tab-materials" aria-controls="panel-materials" data-panel="materials"><span class="n">7</span><span>每梯教材下載</span></button>
       </nav>
 
@@ -333,10 +333,10 @@
 
         <!-- 6 參訓證明 -->
         <section class="panel" role="tabpanel" id="panel-proof" aria-labelledby="tab-proof" tabindex="-1" hidden>
-          <h2>6. 申請參訓證明</h2>
-          <div id="proof-body"></div>
-          <div class="sub-section">
-            <h3>我的申請紀錄</h3>
+          <h2>6. 參訓證明下載</h2>
+          <div id="proof-body" class="card-list"></div>
+          <div class="sub-section" id="apps-proof-section" hidden>
+            <h3>過去的申請紀錄</h3>
             <div id="apps-proof" class="card-list"></div>
           </div>
         </section>
@@ -814,7 +814,6 @@
     if (!list.length) return '<p class="empty-hint">尚無申請紀錄。</p>';
     return list.map((a) => {
       const st = APP_STATUS[a.status] || { label: a.status, cls: 'pill-gray' };
-      const printable = a.kind === 'attendance_proof' && a.status === 'done';
       return `
         <article class="result-card">
           <div class="card-head"><span class="t">${esc(APP_KIND[a.kind] || a.kind)}｜${esc(a.batch_name)}</span>${pill(st)}</div>
@@ -824,7 +823,6 @@
             ${a.handled_at ? `<span class="k">處理時間</span><span class="v">${esc(fmtDateTime(a.handled_at))}</span>` : ''}
             ${a.admin_note ? `<span class="k">承辦回覆</span><span class="v">${esc(a.admin_note)}</span>` : ''}
           </div>
-          ${printable ? `<div class="form-actions"><button type="button" class="btn btn-outlined" data-print-app="${esc(a.id)}">列印參訓證明</button></div>` : ''}
         </article>`;
     }).join('');
   }
@@ -838,8 +836,7 @@
     try {
       await api('/api/me/applications', { method: 'POST', body: { registration_id: Number(regId), kind, reason } });
       await reload();
-      const target = kind === 'reissue' ? $('reissue-body') : $('proof-body');
-      target.insertAdjacentHTML('afterbegin', msgHtml('申請已送出，承辦人員處理後將更新申請狀態。', 'success'));
+      $('reissue-body').insertAdjacentHTML('afterbegin', msgHtml('申請已送出，承辦人員處理後將更新申請狀態。', 'success'));
     } catch (err) {
       if (err instanceof AuthError) return;
       msgEl.innerHTML = msgHtml(err.message, 'error');
@@ -1106,61 +1103,60 @@
 
   // ---------- 6. attendance proof ----------
   function renderProof() {
-    const box = $('proof-body');
     const regs = approvedRegs();
-    if (!regs.length) {
-      box.innerHTML = '<p class="empty-hint">僅錄取（正取）之梯次可申請參訓證明。</p>';
-    } else {
-      box.innerHTML = `
-        <form id="proof-form" class="result-card" novalidate>
-          <p style="margin:0;">參訓證明由承辦人員核對上課紀錄後核發，核發後可於下方申請紀錄中線上列印。</p>
-          <div id="proof-msg"></div>
-          <div class="field"><label for="pr-reg">參訓梯次 <span class="req">必填</span></label>
-            <select class="select" id="pr-reg" required>${regs.length > 1 ? '<option value="">請選擇</option>' : ''}${regs.map(batchOpt).join('')}</select></div>
-          <div class="field"><label for="pr-reason">申請用途 <span class="opt">選填</span></label>
-            <textarea class="textarea" id="pr-reason" placeholder="例：公務人員時數登錄、公司教育訓練證明"></textarea></div>
-          <div class="form-actions"><button type="submit" class="btn btn-solid" id="pr-submit">送出申請</button></div>
-        </form>`;
-      $('proof-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        submitApplication('attendance_proof', $('pr-reg').value, $('pr-reason').value.trim(), $('proof-msg'), $('pr-submit'));
-      });
-    }
+    $('proof-body').innerHTML = !regs.length
+      ? '<p class="empty-hint">錄取（正取）並完成培訓後，即可於此處下載參訓證明。</p>'
+      : regs.map((r) => `
+        <article class="result-card">
+          <div class="card-head"><span class="t">${esc(r.batch_name)}</span>${pill(r.proof ? { label: '可下載', cls: 'pill-green' } : { label: '尚未開放', cls: 'pill-gray' })}</div>
+          <p style="margin:0;">上課日期：${esc(r.start_date)} ～ ${esc(r.end_date)}</p>
+          ${r.proof
+            ? `<p style="margin:0;" class="hint-text">不需申請，可隨時重複下載。開啟後請按「列印／另存 PDF」。</p>
+               <div class="form-actions"><button type="button" class="btn btn-solid" data-print-proof="${esc(r.id)}">下載參訓證明</button></div>`
+            : `<p style="margin:0;" class="hint-text">完成培訓及學科、術科測驗後即可下載。目前：${esc((r.proof_missing || []).join('、'))}。</p>`}
+        </article>`).join('');
+    // 改為自行下載前的申請紀錄，有資料才顯示
+    $('apps-proof-section').hidden = !state.applications.some((a) => a.kind === 'attendance_proof');
     $('apps-proof').innerHTML = renderApps('attendance_proof');
   }
 
-  function printProof(appId) {
-    const a = state.applications.find((x) => String(x.id) === String(appId));
-    if (!a) return;
-    const p = state.profile || {};
-    const name = a.name || p.name || '';
-    const hours = a.total_hours !== null && a.total_hours !== undefined ? Number(a.total_hours) : '';
-    const issued = dateOnly(a.handled_at) || new Date().toISOString().slice(0, 10);
+  // 內容依消防局提供之「防災士參訓證明」公版；日期一律以民國年表示
+  function printProof(regId) {
+    const r = state.registrations.find((x) => String(x.id) === String(regId));
+    if (!r || !r.proof) return;
+    const p = r.proof;
+    const [sy, sm, sd] = p.start_date.split('-').map(Number);
+    const [ey, em, ed] = p.end_date.split('-').map(Number);
+    const until = p.start_date === p.end_date ? ''
+      : `至${ey !== sy ? `${ey - 1911}年` : ''}${ey !== sy || em !== sm ? `${em}月` : ''}${ed}日`;
     const doc = `<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>防災士培訓參訓證明</title>
+<title>防災士參訓證明_${esc(p.name)}</title>
 <style>
   @page { size: A4 portrait; margin: 20mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Noto Serif TC", "Noto Sans TC", "PMingLiU", serif; color: #000; background: #f2f2f2; }
-  .sheet { width: 210mm; min-height: 297mm; margin: 16px auto; background: #fff; padding: 30mm 25mm; display: flex; flex-direction: column; box-shadow: 0 0 0 1px #ccc; }
-  h1 { text-align: center; font-size: 30pt; letter-spacing: 0.3em; margin: 20mm 0 24mm; }
-  .body { font-size: 16pt; line-height: 2.2; text-align: justify; text-indent: 2em; margin: 0; }
-  .footer { margin-top: auto; text-align: center; font-size: 16pt; line-height: 2; }
-  .footer .org { font-size: 22pt; font-weight: 700; letter-spacing: 0.2em; }
+  body { margin: 0; font-family: "Noto Serif TC", "BiauKai", "DFKai-SB", "PMingLiU", serif; color: #000; background: #f2f2f2; }
+  .sheet { width: 100%; max-width: 210mm; min-height: 297mm; margin: 16px auto; background: #fff; padding: 25mm 22mm; display: flex; flex-direction: column; box-shadow: 0 0 0 1px #ccc; }
+  h1 { text-align: center; font-size: 22pt; line-height: 1.8; margin: 0 0 16mm; }
+  h1 span { display: block; font-size: 28pt; letter-spacing: 0.4em; margin-right: -0.4em; }
+  p { font-size: 16pt; line-height: 2.1; text-align: justify; margin: 0 0 10mm; }
+  .body { text-indent: 2em; }
+  .footer { margin-top: auto; text-align: center; line-height: 2; font-size: 18pt; }
+  .footer .org { font-size: 24pt; font-weight: 700; letter-spacing: 0.2em; }
   .toolbar { text-align: center; padding: 16px; font-family: "Noto Sans TC", sans-serif; }
   .toolbar button { font: inherit; font-size: 16px; font-weight: 700; padding: 12px 24px; min-height: 48px; border: 0; border-radius: 8px; background: rgb(0,23,193); color: #fff; cursor: pointer; }
-  @media print { body { background: #fff; } .toolbar { display: none; } .sheet { margin: 0; box-shadow: none; width: auto; min-height: 257mm; padding: 10mm 5mm; } }
+  @media (max-width: 700px) { .sheet { padding: 24px 20px; min-height: 0; } h1 span { font-size: 22pt; } h1 { font-size: 16pt; } }
+  @media print { body { background: #fff; } .toolbar { display: none; } .sheet { margin: 0; box-shadow: none; max-width: none; min-height: 250mm; padding: 5mm 2mm; } }
 </style></head>
 <body>
-  <div class="toolbar"><button type="button" onclick="window.print()">列印</button></div>
+  <div class="toolbar"><button type="button" onclick="window.print()">列印／另存 PDF</button></div>
   <div class="sheet">
-    <h1>防災士培訓參訓證明</h1>
-    <p class="body">茲證明 ${esc(name)}（身分證字號 ${esc(maskId(p.id_number))}）參加${esc(site('agency', '基隆市政府消防局'))}辦理之「${esc(a.batch_name)}」防災士培訓，上課期間 ${esc(a.start_date)} 至 ${esc(a.end_date)}，地點 ${esc(a.location)}，課程時數共 ${esc(hours)} 小時。</p>
-    <p class="body">特此證明。</p>
+    <h1>${esc(p.agency)} 防災士培訓課程<span>參訓證明</span></h1>
+    <p class="body">茲證明 ${esc(p.name)} 君（身分證字號 ${esc(p.id_number)}），於中華民國${sy - 1911}年${sm}月${sd}日${until}，參加本局依據內政部《防災士培訓及認證管理要點》辦理之「${sy - 1911}年度防災士培訓課程（${esc(p.term)}）」，全程完成基本課程與專業課程計2日，並完成學科及術科測驗，特此證明。</p>
+    <p>（備註：本證明非正式防災士證書。學科及術科測驗成績合格者，防災士證書及識別證將由本局依規定函報內政部核發。）</p>
     <div class="footer">
-      <div class="org">${esc(site('agency', '基隆市政府消防局'))}</div>
-      <div>核發日期：${esc(issued)}</div>
+      <div class="org">${esc(p.agency)}</div>
+      <div>中華民國${ey - 1911}年${em}月${ed}日</div>
     </div>
   </div>
 </body></html>`;
@@ -1219,9 +1215,9 @@
 
   // ---------- delegated clicks ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-print-app], [data-open-survey], [data-start-quiz]');
+    const t = e.target.closest('[data-print-proof], [data-open-survey], [data-start-quiz]');
     if (!t) return;
-    if (t.dataset.printApp) printProof(t.dataset.printApp);
+    if (t.dataset.printProof) printProof(t.dataset.printProof);
     else if (t.dataset.openSurvey) openSurvey(t.dataset.openSurvey, t);
     else if (t.dataset.startQuiz) startQuiz(t.dataset.startQuiz, t);
   });
