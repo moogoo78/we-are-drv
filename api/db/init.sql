@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS batches (
   eligibility TEXT,
   schedule_path TEXT,
   schedule_name TEXT,
+  reserved INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

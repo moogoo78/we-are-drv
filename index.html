@@ -336,7 +336,7 @@
             <div class="row"><span class="k">名額</span><span class="v" id="st-cap">—</span></div>
             <div class="row"><span class="k">狀態</span><span class="v warn" id="st-status">載入中…</span></div>
           </div>
-          <a href="/status" class="side-link">查詢報名進度／候補序號</a>
+          <a href="/status" class="side-link">查詢報名進度／候補狀態</a>
         </div>
         <div class="side-card muted">
           <span class="card-title">洽詢窗口</span>
@@ -390,7 +390,7 @@
         </details>
         <details>
           <summary>候補名單如何遞補？會如何通知？</summary>
-          <div class="answer"><p>梯次額滿後仍可登記候補，候補依報名順序遞補。如有正取學員放棄或未完成報到，承辦單位將以 Email／簡訊通知遞補者，並可於「<a href="/status">查詢報名進度</a>」查看候補序號。</p></div>
+          <div class="answer"><p>梯次額滿後，報名期間內仍可登記候補，是否遞補由承辦單位視名額審核。如有正取學員放棄或未完成報到，承辦單位將以 Email／簡訊通知遞補者，並可於「<a href="/status">查詢報名進度</a>」查看審核狀態。</p></div>
         </details>
         <details>
           <summary>如何查詢錄取結果與測驗成績？</summary>
@@ -454,15 +454,18 @@
   const statusPill = {
     open: ['status-open', '開放報名中'],
     upcoming: ['status-full', '尚未開放'],
-    full: ['status-full', '已額滿・候補中'],
+    full: ['status-full', '已額滿'],
+    waitlist: ['status-full', '已額滿・可登記候補'],
     closed: ['status-done', '已結訓'],
     ended: ['status-full', '報名已截止'],
   };
-  // 報名期間判斷與 /register、API 一致：狀態為 open，且今天（台北時間）在報名期間內
+  // 報名期間判斷與 /register、API 一致：狀態為 open，且今天（台北時間）在報名期間內；
+  // 已額滿者在報名期間內（須設有截止日）可登記候補
   const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
   function regState(b) {
-    if (b.status !== 'open') return b.status;
     const rs = datePart(b.register_start), re = datePart(b.register_end);
+    if (b.status === 'full') return re && today() <= re && (!rs || today() >= rs) ? 'waitlist' : 'full';
+    if (b.status !== 'open') return b.status;
     if (rs && today() < rs) return 'upcoming';
     if (re && today() > re) return 'ended';
     return 'open';
@@ -507,16 +510,21 @@
     const upcoming = batches
       .filter((b) => regState(b) === 'upcoming')
       .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))[0];
-    const cur = open || upcoming;
+    const waitlist = batches.find((b) => regState(b) === 'waitlist');
+    const cur = open || waitlist || upcoming;
 
     const heroText = document.getElementById('hero-text');
     const heroBtn = document.getElementById('hero-register');
-    heroBtn.hidden = !open;
+    heroBtn.hidden = !(open || waitlist);
+    heroBtn.textContent = open ? '我要報名' : '登記候補';
     if (open) {
       const rs = datePart(open.register_start), re = datePart(open.register_end);
       const period = rs && re ? `，報名期間 ${esc(rs)}～${esc(re)}` : '';
       heroText.innerHTML = `<strong>${esc(open.name)} 開放報名中</strong>${period}，名額 ${esc(open.capacity)} 人。`;
       heroBtn.href = registerUrl(open);
+    } else if (waitlist) {
+      heroText.innerHTML = `<strong>${esc(waitlist.name)} 已額滿，可登記候補</strong>，受理至 ${esc(datePart(waitlist.register_end))}，由承辦單位視名額審核。`;
+      heroBtn.href = registerUrl(waitlist);
     } else if (upcoming) {
       const rs = datePart(upcoming.register_start);
       heroText.innerHTML = `<strong>${esc(upcoming.name)} 即將開放報名</strong>${rs && rs > today() ? `，預計 ${esc(rs)} 起開放` : ''}，名額 ${esc(upcoming.capacity)} 人，敬請留意最新消息。`;
@@ -553,10 +561,11 @@
         const state = regState(b);
         const [cls, label] = statusPill[state] || ['status-full', b.status];
         const id = encodeURIComponent(b.id);
+        const action = { open: '我要報名', waitlist: '登記候補' }[state];
         return `
           <tr${i % 2 ? ' class="alt"' : ''}>
             <td style="font-weight:700;white-space:nowrap;">${esc(b.name)}</td>
-            <td style="white-space:nowrap;">${state === 'open' ? `<a href="${registerUrl(b)}" class="btn btn-solid" aria-label="${esc(b.name)} 我要報名">我要報名</a>` : '—'}</td>
+            <td style="white-space:nowrap;">${action ? `<a href="${registerUrl(b)}" class="btn ${state === 'open' ? 'btn-solid' : 'btn-outlined'}" aria-label="${esc(b.name)} ${action}">${action}</a>` : '—'}</td>
             <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}${classTime(b) ? `<br>每日 ${esc(classTime(b))}` : ''}</td>
             <td style="min-width:140px;">${esc(b.eligibility || site('eligibility', '年滿 18 歲、設籍基隆市'))}</td>
             <td>${esc(b.location)}</td>

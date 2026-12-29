@@ -14,7 +14,7 @@ batches_bp = Blueprint("batches", __name__)
 EDITABLE_FIELDS = (
     "name", "start_date", "end_date", "location", "capacity", "register_start", "register_end",
     "status", "auto_close", "quiz_open", "survey_open", "term_no",
-    "class_start", "class_end", "eligibility",
+    "class_start", "class_end", "eligibility", "reserved",
 )
 FLAG_FIELDS = ("auto_close", "quiz_open", "survey_open")
 ALLOWED_STATUS = {"upcoming", "open", "full", "closed"}
@@ -44,6 +44,23 @@ def clean_details(data):
     if "eligibility" in data:
         out["eligibility"] = str(data["eligibility"] or "").strip()[:200] or None
     return out
+
+
+def parse_places(data, capacity=None, reserved=0):
+    """檢查名額與保留名額，回傳 (名額, 保留名額)；未提供者沿用傳入的現值。"""
+    def number(value, minimum, message):
+        text = str(value if value is not None else "").strip()
+        if not (text.isascii() and text.isdigit() and minimum <= int(text) < 100000):
+            raise ValueError(message)
+        return int(text)
+
+    if "capacity" in data:
+        capacity = number(data["capacity"], 1, "名額請填正整數")
+    if "reserved" in data:
+        reserved = number(data["reserved"] or 0, 0, "保留名額請填 0 或正整數")
+    if reserved > capacity:
+        raise ValueError("保留名額不可超過名額")
+    return capacity, reserved
 
 
 def check_class_time(start, end):
@@ -77,6 +94,7 @@ def create_batch():
         return jsonify({"error": "請填寫梯次名稱、日期、地點與名額"}), 400
     try:
         details = clean_details(data)
+        capacity, reserved = parse_places(data)
         check_class_time(details.get("class_start"), details.get("class_end"))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
@@ -84,13 +102,14 @@ def create_batch():
     conn = get_db()
     cur = conn.execute(
         """INSERT INTO batches (name, start_date, end_date, location, capacity, register_start, register_end, status,
-                                auto_close, material_key, term_no, class_start, class_end, eligibility)
-           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?, ?, ?, ?)""",
+                                auto_close, material_key, term_no, class_start, class_end, eligibility, reserved)
+           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?, ?, ?, ?, ?)""",
         (
-            data["name"], data["start_date"], data["end_date"], data["location"], data["capacity"],
+            data["name"], data["start_date"], data["end_date"], data["location"], capacity,
             data.get("register_start") or None, data.get("register_end") or None, data.get("status") or None,
             1 if data.get("auto_close") in (True, 1, "1", "true", "on") else 0, secrets.token_urlsafe(12),
             *(details.get(k) for k in ("term_no", "class_start", "class_end", "eligibility")),
+            reserved,
         ),
     )
     conn.commit()
@@ -117,6 +136,8 @@ def update_batch(batch_id):
     fields = {k: data[k] for k in EDITABLE_FIELDS if k in data}
     try:
         fields.update(clean_details(data))
+        if "capacity" in data or "reserved" in data:
+            fields["capacity"], fields["reserved"] = parse_places(data, existing["capacity"], existing["reserved"])
         check_class_time(fields.get("class_start", existing["class_start"]), fields.get("class_end", existing["class_end"]))
     except ValueError as e:
         conn.close()
@@ -180,13 +201,25 @@ def delete_schedule(batch_id):
 @batches_bp.route("/admin", methods=["GET"])
 @require_auth
 def list_batches_admin():
-    """後台用梯次清單（含教材下載金鑰）。"""
+    """後台用梯次清單（含教材下載金鑰、保留名額與各狀態人數）。
+
+    剩餘名額＝名額－保留名額－正取，可為負數（超收）；待審核者不佔名額。
+    """
     conn = get_db()
     rows = conn.execute(
         """SELECT b.*,
-                  (SELECT COUNT(*) FROM registrations r
-                     WHERE r.batch_id = b.id AND r.status IN ('pending', 'approved')) AS registered_count
-           FROM batches b ORDER BY b.start_date DESC"""
+                  COALESCE(c.reviewing, 0) AS reviewing_count,
+                  COALESCE(c.approved, 0) AS approved_count,
+                  COALESCE(c.waitlist, 0) AS waitlist_count,
+                  COALESCE(c.reviewing + c.approved + c.waitlist, 0) AS applied_count,
+                  b.capacity - b.reserved - COALESCE(c.approved, 0) AS remaining
+           FROM batches b
+           LEFT JOIN (SELECT batch_id,
+                             SUM(status IN ('pending', 'needs_more_info')) AS reviewing,
+                             SUM(status = 'approved') AS approved,
+                             SUM(status = 'waitlist') AS waitlist
+                      FROM registrations GROUP BY batch_id) c ON c.batch_id = b.id
+           ORDER BY b.start_date DESC"""
     ).fetchall()
     conn.close()
     return jsonify({"batches": [dict(r) for r in rows]})

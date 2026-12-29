@@ -63,6 +63,13 @@ def _in_register_window(batch):
     return (not start or today >= start) and (not end or today <= end)
 
 
+def _accepts_registration(batch):
+    """開放中可報名；已額滿者於報名期間內（須設有截止日）仍可登記候補，由人員審核。"""
+    if batch["status"] == "full" and not batch["register_end"]:
+        return False
+    return batch["status"] in ("open", "full") and _in_register_window(batch)
+
+
 def _valid_birth_date(value):
     """西元 YYYY-MM-DD 的有效日期（表單以民國年輸入，送出前已換算）。"""
     try:
@@ -104,7 +111,7 @@ def create_registration():
         batch = conn.execute("SELECT * FROM batches WHERE id = ?", (b["batch_id"],)).fetchone()
         if not batch:
             return jsonify({"error": "找不到指定梯次"}), 400
-        if batch["status"] != "open" or not _in_register_window(batch):
+        if not _accepts_registration(batch):
             return jsonify({"error": "非報名時間，此梯次目前未開放報名"}), 400
 
         dupe = conn.execute(

@@ -340,7 +340,7 @@
             <li>年滿 18 歲、設籍於<span data-site="city">基隆市</span>。</li>
             <li>須全程參與兩日課程，缺課逾 2 小時不予結訓。</li>
             <li>報名成功不代表錄取，請等待審核通知。</li>
-            <li>名額額滿後轉為候補，依序遞補。</li>
+            <li>名額額滿後仍可登記候補，由承辦單位視名額審核。</li>
           </ul>
         </div>
         <div class="plain-box">
@@ -399,8 +399,9 @@
     try {
       const res = await fetch('/api/batches');
       const data = await res.json();
-      const available = (data.batches || []).filter((b) => b.status === 'open' && inRegisterWindow(b));
-      // 由首頁「我要報名」帶入 ?batch=<id> 時報名該梯次；未指定則取第一個開放梯次
+      const available = (data.batches || []).filter((b) => (b.status === 'open' || (b.status === 'full' && b.register_end)) && inRegisterWindow(b))
+        .sort((a, b) => (a.status === 'full') - (b.status === 'full'));
+      // 由首頁「我要報名」帶入 ?batch=<id> 時報名該梯次；未指定則取第一個開放梯次，皆額滿時取可登記候補的梯次
       const wanted = new URLSearchParams(location.search).get('batch');
       openBatch = (wanted ? available.find((b) => String(b.id) === wanted) : available[0]) || null;
       if (!openBatch) {
@@ -408,9 +409,9 @@
         return;
       }
       document.getElementById('form-view').hidden = false;
-      document.getElementById('page-title').textContent = `${openBatch.name} 防災士培訓報名`;
+      document.getElementById('page-title').textContent = `${openBatch.name} 防災士培訓${openBatch.status === 'full' ? '候補登記' : '報名'}`;
       const classTime = [openBatch.class_start, openBatch.class_end].filter(Boolean).join('～');
-      document.getElementById('batch-intro').textContent = `上課日期 ${openBatch.start_date} ～ ${openBatch.end_date}${classTime ? `（每日 ${classTime}）` : ''}，地點：${openBatch.location}。本培訓限設籍${site('city', '基隆市')}者報名。${openBatch.eligibility ? `報名資格：${openBatch.eligibility}。` : ''}標示 必填 的欄位皆須填寫，送出後由承辦人員人工審核，審核結果以 Email 與簡訊通知。`;
+      document.getElementById('batch-intro').textContent = `${openBatch.status === 'full' ? '本梯次已額滿，目前受理候補登記，由承辦單位視名額審核。' : ''}上課日期 ${openBatch.start_date} ～ ${openBatch.end_date}${classTime ? `（每日 ${classTime}）` : ''}，地點：${openBatch.location}。本培訓限設籍${site('city', '基隆市')}者報名。${openBatch.eligibility ? `報名資格：${openBatch.eligibility}。` : ''}標示 必填 的欄位皆須填寫，送出後由承辦人員人工審核，審核結果以 Email 與簡訊通知。`;
     } catch {
       showClosed('梯次資訊載入失敗，請重新整理頁面。');
     }

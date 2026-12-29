@@ -322,7 +322,7 @@
         <div class="stat-card"><div class="stat-label">累計報名人數</div><div class="stat-value" id="stat-total">—</div><div class="stat-delta" id="stat-total-sub"></div></div>
         <div class="stat-card"><div class="stat-label">審核中</div><div class="stat-value" id="stat-pending">—</div><div class="stat-delta">待承辦人員審核</div></div>
         <div class="stat-card"><div class="stat-label">正取（已錄取）</div><div class="stat-value" id="stat-approved">—</div><div class="stat-delta" id="stat-approve-rate"></div></div>
-        <div class="stat-card"><div class="stat-label">備取（候補）</div><div class="stat-value" id="stat-waitlist">—</div><div class="stat-delta">名額釋出後遞補</div></div>
+        <div class="stat-card"><div class="stat-label">備取（候補）</div><div class="stat-value" id="stat-waitlist">—</div><div class="stat-delta">由承辦人員決定遞補</div></div>
         <div class="stat-card"><div class="stat-label">待補件</div><div class="stat-value" id="stat-needsinfo">—</div><div class="stat-delta">通知學員補件</div></div>
         <div class="stat-card"><div class="stat-label">未錄取</div><div class="stat-value" id="stat-rejected">—</div><div class="stat-delta">已完成審核</div></div>
       </div>
@@ -769,13 +769,14 @@
             <div class="rule-row"><div class="rule-title">報名期間</div><div><input type="date" name="register_start" aria-label="報名開始"> ～ <input type="date" name="register_end" aria-label="報名截止"></div></div>
             <div class="rule-row"><div class="rule-title">上課地點</div><input type="text" name="location" placeholder="例：基隆市消防局訓練中心" data-site-attr="placeholder:training_location_example" required></div>
             <div class="rule-row"><div class="rule-title">名額上限</div><input type="number" name="capacity" min="1" placeholder="例：60" required></div>
+            <div class="rule-row"><div><div class="rule-title">保留名額</div><div class="rule-desc">預留名額，僅後台可見；保留名額人員錄取後請調減</div></div><input type="number" name="reserved" min="0" value="0"></div>
             <div class="rule-row"><div class="rule-title">狀態</div>
               <select name="status">
                 <option value="upcoming">尚未開放</option><option value="open">開放報名中</option>
                 <option value="full">已額滿</option><option value="closed">已結束</option>
               </select>
             </div>
-            <div class="rule-row"><div><div class="rule-title">名額額滿自動關閉</div><div class="rule-desc">報名（審核中＋正取）人數達名額時自動改為「已額滿」（待討論，預設關閉）</div></div><input type="checkbox" name="auto_close"></div>
+            <div class="rule-row"><div><div class="rule-title">名額額滿自動關閉</div><div class="rule-desc">報名（審核中＋正取）人數達名額時自動改為「已額滿」；報名期間內仍可登記候補</div></div><input type="checkbox" name="auto_close"></div>
             <div class="msg" id="batch-form-msg"></div>
             <div style="margin-top:12px; text-align:right;"><button type="submit" class="btn btn-primary">建立梯次</button></div>
           </form>
@@ -784,10 +785,11 @@
 
       <div class="card" style="margin-top:16px;">
         <div class="card-header"><h3>梯次與名額設定</h3></div>
+        <p class="section-desc">剩餘名額＝名額－保留名額－正取；待審核者不佔名額。保留名額人員錄取後，請將「保留名額」減 1，以免重複計算。</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>梯次</th><th>期別</th><th>上課日期／每日時段</th><th>報名資格</th><th>報名期間</th><th>報名／名額</th><th>名額</th><th>狀態</th><th>額滿自動關閉</th></tr></thead>
-            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="9">載入中…</td></tr></tbody>
+            <thead><tr><th style="white-space:nowrap;">梯次</th><th style="white-space:nowrap;">已報名</th><th style="white-space:nowrap;">正取</th><th style="white-space:nowrap;">備取</th><th style="white-space:nowrap;">剩餘名額</th><th style="white-space:nowrap;">名額</th><th style="white-space:nowrap;">保留名額</th><th style="white-space:nowrap;">狀態</th><th style="white-space:nowrap;">報名期間</th><th style="white-space:nowrap;">上課日期／每日時段</th><th style="white-space:nowrap;">期別</th><th style="white-space:nowrap;">報名資格</th><th style="white-space:nowrap;">額滿自動關閉</th></tr></thead>
+            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="13">載入中…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -1021,24 +1023,28 @@
     const statusOpts = (s) => Object.entries(batchStatusLabel).map(([k, v]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${v}</option>`).join('');
     $('batches-admin-body').innerHTML = allBatches.length
       ? allBatches.map((b) => `<tr>
-          <td>${esc(b.name)}</td>
-          <td><input type="number" min="1" value="${esc(b.term_no ?? '')}" style="width:80px;" data-batch-field="term_no" data-id="${b.id}" aria-label="${esc(b.name)} 期別"></td>
-          <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}<br><input type="time" value="${esc(b.class_start || '')}" data-batch-field="class_start" data-id="${b.id}" aria-label="${esc(b.name)} 上課時間"> ～ <input type="time" value="${esc(b.class_end || '')}" data-batch-field="class_end" data-id="${b.id}" aria-label="${esc(b.name)} 下課時間"></td>
-          <td><input type="text" maxlength="200" value="${esc(b.eligibility || '')}" placeholder="${esc(site('eligibility', '年滿 18 歲、設籍基隆市'))}" data-batch-field="eligibility" data-id="${b.id}" aria-label="${esc(b.name)} 報名資格"></td>
-          <td style="white-space:nowrap;"><input type="date" value="${esc(String(b.register_start || '').slice(0, 10))}" data-batch-field="register_start" data-id="${b.id}" aria-label="${esc(b.name)} 報名開始"> ～ <input type="date" value="${esc(String(b.register_end || '').slice(0, 10))}" data-batch-field="register_end" data-id="${b.id}" aria-label="${esc(b.name)} 報名截止"></td>
-          <td>${b.registered_count} / ${b.capacity}</td>
-          <td><input type="number" min="1" value="${b.capacity}" style="width:80px;" data-batch-field="capacity" data-id="${b.id}"></td>
+          <td style="white-space:nowrap;">${esc(b.name)}</td>
+          <td style="white-space:nowrap;">${b.applied_count}${b.reviewing_count ? `<br>（待審 ${b.reviewing_count}）` : ''}</td>
+          <td>${b.approved_count}</td>
+          <td>${b.waitlist_count}</td>
+          <td style="white-space:nowrap;">${b.remaining < 0 ? `<span class="badge badge-danger">超收 ${-b.remaining}</span>` : b.remaining}</td>
+          <td><input type="number" min="1" value="${b.capacity}" style="width:80px;" data-batch-field="capacity" data-id="${b.id}" aria-label="${esc(b.name)} 名額"></td>
+          <td><input type="number" min="0" value="${b.reserved}" style="width:80px;" data-batch-field="reserved" data-id="${b.id}" aria-label="${esc(b.name)} 保留名額"></td>
           <td><select data-batch-field="status" data-id="${b.id}">${statusOpts(b.status)}</select></td>
+          <td style="white-space:nowrap;"><input type="date" value="${esc(String(b.register_start || '').slice(0, 10))}" data-batch-field="register_start" data-id="${b.id}" aria-label="${esc(b.name)} 報名開始"> ～ <input type="date" value="${esc(String(b.register_end || '').slice(0, 10))}" data-batch-field="register_end" data-id="${b.id}" aria-label="${esc(b.name)} 報名截止"></td>
+          <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}<br><input type="time" value="${esc(b.class_start || '')}" data-batch-field="class_start" data-id="${b.id}" aria-label="${esc(b.name)} 上課時間"> ～ <input type="time" value="${esc(b.class_end || '')}" data-batch-field="class_end" data-id="${b.id}" aria-label="${esc(b.name)} 下課時間"></td>
+          <td><input type="number" min="1" value="${esc(b.term_no ?? '')}" style="width:80px;" data-batch-field="term_no" data-id="${b.id}" aria-label="${esc(b.name)} 期別"></td>
+          <td><input type="text" maxlength="200" value="${esc(b.eligibility || '')}" placeholder="${esc(site('eligibility', '年滿 18 歲、設籍基隆市'))}" data-batch-field="eligibility" data-id="${b.id}" aria-label="${esc(b.name)} 報名資格"></td>
           <td><input type="checkbox" data-batch-field="auto_close" data-id="${b.id}" ${b.auto_close ? 'checked' : ''} aria-label="額滿自動關閉"></td>
         </tr>`).join('')
-      : '<tr class="empty-row"><td colspan="9">尚無梯次</td></tr>';
+      : '<tr class="empty-row"><td colspan="13">尚無梯次</td></tr>';
   }
 
   $('batches-admin-body').addEventListener('change', async (e) => {
     const el = e.target.closest('[data-batch-field]');
     if (!el) return;
     const field = el.dataset.batchField;
-    const value = el.type === 'checkbox' ? el.checked : (field === 'capacity' ? Number(el.value) : (el.value || null));
+    const value = el.type === 'checkbox' ? el.checked : (['capacity', 'reserved'].includes(field) ? Number(el.value) : (el.value || null));
     try {
       await apiFetch(`/api/batches/${el.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ [field]: value }) });
       await loadBatches();
@@ -1145,7 +1151,7 @@
           </div>
         </div>
         <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary" data-act="approved" data-id="${r.id}">正取</button>
+          <button class="btn btn-primary" data-act="approved" data-id="${r.id}" data-batch="${r.batch_id}" data-current="${r.status}">正取</button>
           <button class="btn" data-act="waitlist" data-id="${r.id}">備取</button>
           <button class="btn" data-act="needs_more_info" data-id="${r.id}">要求補件</button>
           <button class="btn" data-act="rejected" data-id="${r.id}">退件</button>
@@ -1166,9 +1172,20 @@
     if (btn) openDetail(btn.dataset.detail);
   });
   $('stu-detail-close').addEventListener('click', () => { $('stu-detail-card').hidden = true; });
+  // 正取前以最新人數檢查名額；超過時提醒，由承辦人員決定是否繼續
+  async function confirmPlaces(btn) {
+    if (btn.dataset.act !== 'approved' || btn.dataset.current === 'approved') return true;
+    await loadBatches();
+    const b = allBatches.find((x) => String(x.id) === btn.dataset.batch);
+    if (!b || b.remaining > 0) return true;
+    return confirm(`「${b.name}」已無剩餘名額（名額 ${b.capacity}、保留 ${b.reserved}、正取 ${b.approved_count}）。\n${b.reserved ? '若此人為保留名額人員，請於錄取後將保留名額減 1。\n' : ''}仍要列為正取嗎？`);
+  }
   $('stu-detail-body').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
+    try {
+      if (!(await confirmPlaces(btn))) return;
+    } catch (err) { if (!quiet(err)) alert(err.message); return; }
     const note = ['rejected', 'needs_more_info'].includes(btn.dataset.act) ? (prompt('請輸入備註／補件說明（選填）') || '') : '';
     try {
       await apiFetch(`/api/registrations/${btn.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: btn.dataset.act, review_note: note || null }) });

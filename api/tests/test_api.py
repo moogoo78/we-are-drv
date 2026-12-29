@@ -79,6 +79,49 @@ def test_registration_rejects_bad_birth_date(client):
         assert res.status_code == 400 and "出生年月日" in res.get_json()["error"], bad
 
 
+def test_places_and_waitlist(client, admin):
+    res = client.post("/api/batches", headers=admin, json={
+        "name": "名額測試", "start_date": "2099-01-01", "end_date": "2099-01-02", "location": "x",
+        "capacity": "2", "reserved": "1", "status": "open", "register_end": "2098-12-31", "auto_close": True})
+    assert res.status_code == 201
+    bid = res.get_json()["batch"]["id"]
+
+    def row():
+        return next(b for b in client.get("/api/batches/admin", headers=admin).get_json()["batches"] if b["id"] == bid)
+
+    def patch(**kw):
+        return client.patch(f"/api/batches/{bid}", json=kw, headers=admin)
+
+    assert (row()["applied_count"], row()["remaining"]) == (0, 1)
+    ids = ["G100000001", "G100000002", "G100000003"]
+    for i in ids[:2]:
+        assert register(client, i, batch_id=str(bid)).status_code == 201
+    assert row()["status"] == "full" and row()["remaining"] == 1  # 待審核者不佔名額
+    # 已額滿仍可登記，且維持審核中
+    assert register(client, ids[2], batch_id=str(bid)).get_json()["status"] == "pending"
+
+    regs = client.get(f"/api/registrations?batch_id={bid}", headers=admin).get_json()["registrations"]
+    for r, status in zip(regs, ("approved", "approved", "waitlist")):
+        assert client.patch(f"/api/registrations/{r['id']}", json={"status": status}, headers=admin).status_code == 200
+    b = row()
+    assert (b["applied_count"], b["reviewing_count"], b["approved_count"], b["waitlist_count"], b["remaining"]) == (3, 0, 2, 1, -1)
+    assert patch(reserved=0).status_code == 200 and row()["remaining"] == 0
+
+    for bad in ({"reserved": 3}, {"reserved": -1}, {"reserved": "x"}, {"capacity": 0}, {"capacity": None}):
+        assert patch(**bad).status_code == 400, bad
+    assert (row()["capacity"], row()["reserved"]) == (2, 0)
+
+    # 保留名額僅後台可見
+    public = next(b for b in client.get("/api/batches").get_json()["batches"] if b["id"] == bid)
+    assert not {"reserved", "remaining", "approved_count", "waitlist_count"} & public.keys()
+    assert client.get("/api/batches/admin").status_code == 401
+
+    # 報名期間已過、未設截止日或已關閉時，額滿梯次不再受理
+    for change in ({"register_end": "2020-01-01"}, {"register_end": None}, {"status": "closed", "register_end": "2098-12-31"}):
+        patch(**change)
+        assert register(client, "G100000004", batch_id=str(bid)).status_code == 400, change
+
+
 def test_full_training_flow(client, admin):
     res = register(client, "A123456789")
     assert res.status_code == 201, res.get_json()
