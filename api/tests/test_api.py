@@ -122,6 +122,55 @@ def test_places_and_waitlist(client, admin):
         assert register(client, "G100000004", batch_id=str(bid)).status_code == 400, change
 
 
+def test_hidden_batch(client, admin):
+    b = client.post("/api/batches", headers=admin, json={
+        "name": "不公開測試", "start_date": "2099-02-01", "end_date": "2099-02-02", "location": "x",
+        "capacity": 5, "status": "open"}).get_json()["batch"]
+    bid = b["id"]
+    assert b["hidden"] == 0
+    tutor = client.get("/api/public/instructors").get_json()["instructors"][0]
+    assert client.post("/api/admin/courses", headers=admin, json={
+        "batch_id": bid, "session_date": "2099-02-01", "start_time": "09:00", "topic": "不公開課程",
+        "instructor_id": tutor["id"], "hours": 1}).status_code == 201
+    client.post("/api/admin/courses/photos", data={"batch_id": bid, "photo": (io.BytesIO(PNG), "x.png", "image/png")},
+                headers=admin, content_type="multipart/form-data")
+    client.post(f"/api/batches/{bid}/schedule", data={"file": (io.BytesIO(b"%PDF-1.4"), "a.pdf")}, headers=admin,
+                content_type="multipart/form-data")
+    photo = client.get(f"/api/public/photos?batch_id={bid}").get_json()["photos"][0]["id"]
+    assert register(client, "H100000001", batch_id=str(bid)).status_code == 201
+    files = (f"/api/public/photos/{photo}", f"/api/public/batches/{bid}/schedule")
+
+    def visible():
+        get = lambda u: client.get(u).get_json()  # noqa: E731
+        return [
+            any(x["id"] == bid for x in get("/api/batches")["batches"]),
+            any(x["batch_id"] == bid for x in get("/api/public/sessions")["sessions"]),
+            bool(get(f"/api/public/sessions?batch_id={bid}")["sessions"]),
+            any(x["batch_id"] == bid for x in get("/api/public/photos")["photos"]),
+            bool(get(f"/api/public/photos?batch_id={bid}")["photos"]),
+            any("不公開課程" in i["topics"] for i in get("/api/public/instructors")["instructors"]),
+            *(client.get(f).status_code == 200 for f in files),
+        ]
+
+    assert all(visible())
+    assert client.patch(f"/api/batches/{bid}", json={"hidden": True}, headers=admin).get_json()["batch"]["hidden"] == 1
+    assert not any(visible())
+    assert register(client, "H100000002", batch_id=str(bid)).status_code == 400
+
+    # 後台仍看得到；學員 token 不算後台；已報名者仍可查詢與登入
+    assert any(x["id"] == bid for x in client.get("/api/batches/admin", headers=admin).get_json()["batches"])
+    assert all(client.get(f, headers=admin).status_code == 200 for f in files)
+    assert client.get("/api/registrations/lookup?id_number=H100000001&birth_date=1990-05-12").status_code == 200
+    login = client.post("/api/me/login", json={"id_number": "H100000001", "birth_date": "1990-05-12", "phone": "0912345678"})
+    assert login.status_code == 200
+    student = {"Authorization": "Bearer " + login.get_json()["token"]}
+    assert all(client.get(f, headers=student).status_code == 404 for f in files)
+
+    client.patch(f"/api/batches/{bid}", json={"hidden": False, "status": "closed"}, headers=admin)
+    assert all(visible())
+    assert client.delete(f"/api/batches/{bid}/schedule", headers=admin).status_code == 204
+
+
 def test_full_training_flow(client, admin):
     res = register(client, "A123456789")
     assert res.status_code == 201, res.get_json()

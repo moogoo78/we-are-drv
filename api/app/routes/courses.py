@@ -108,7 +108,7 @@ def delete_session(session_id):
 def list_photos():
     batch_id = request.args.get("batch_id")
     conn = get_db()
-    sql = """SELECT p.id, p.batch_id, p.file_path, p.caption, p.created_at, b.name AS batch_name
+    sql = """SELECT p.id, p.batch_id, p.file_path, p.caption, p.created_at, b.name AS batch_name, b.hidden
              FROM course_photos p JOIN batches b ON b.id = p.batch_id"""
     rows = conn.execute(
         sql + (" WHERE p.batch_id = ?" if batch_id else "") + " ORDER BY p.created_at DESC",

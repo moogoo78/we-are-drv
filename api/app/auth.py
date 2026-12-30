@@ -42,6 +42,12 @@ def _decode_bearer():
         return None, (jsonify({"error": "登入已逾期，請重新登入"}), 401)
 
 
+def is_staff_request():
+    """帶有效的後台 token；供前台端點判斷是否可看不公開的梯次。"""
+    claims, err = _decode_bearer()
+    return not err and claims.get("typ") != "student" and claims.get("role") in ("admin", "staff")
+
+
 def require_auth(f):
     """後台（管理員／承辦人員）登入驗證；學員 token 不可通過。"""
     @wraps(f)

@@ -14,9 +14,9 @@ batches_bp = Blueprint("batches", __name__)
 EDITABLE_FIELDS = (
     "name", "start_date", "end_date", "location", "capacity", "register_start", "register_end",
     "status", "auto_close", "quiz_open", "survey_open", "term_no",
-    "class_start", "class_end", "eligibility", "reserved",
+    "class_start", "class_end", "eligibility", "reserved", "hidden",
 )
-FLAG_FIELDS = ("auto_close", "quiz_open", "survey_open")
+FLAG_FIELDS = ("auto_close", "quiz_open", "survey_open", "hidden")
 ALLOWED_STATUS = {"upcoming", "open", "full", "closed"}
 
 
@@ -70,6 +70,7 @@ def check_class_time(start, end):
 
 @batches_bp.route("", methods=["GET"])
 def list_batches():
+    """前台梯次清單，不含設為不公開的梯次。"""
     conn = get_db()
     rows = conn.execute(
         """SELECT b.id, b.name, b.start_date, b.end_date, b.location, b.capacity, b.status,
@@ -78,6 +79,7 @@ def list_batches():
                   (SELECT COUNT(*) FROM registrations r
                      WHERE r.batch_id = b.id AND r.status IN ('pending', 'approved')) AS registered_count
            FROM batches b
+           WHERE b.hidden = 0
            ORDER BY b.start_date DESC"""
     ).fetchall()
     conn.close()
@@ -102,14 +104,14 @@ def create_batch():
     conn = get_db()
     cur = conn.execute(
         """INSERT INTO batches (name, start_date, end_date, location, capacity, register_start, register_end, status,
-                                auto_close, material_key, term_no, class_start, class_end, eligibility, reserved)
-           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?, ?, ?, ?, ?)""",
+                                auto_close, material_key, term_no, class_start, class_end, eligibility, reserved, hidden)
+           VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'upcoming'), ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             data["name"], data["start_date"], data["end_date"], data["location"], capacity,
             data.get("register_start") or None, data.get("register_end") or None, data.get("status") or None,
             1 if data.get("auto_close") in (True, 1, "1", "true", "on") else 0, secrets.token_urlsafe(12),
             *(details.get(k) for k in ("term_no", "class_start", "class_end", "eligibility")),
-            reserved,
+            reserved, 1 if data.get("hidden") in (True, 1, "1", "true", "on") else 0,
         ),
     )
     conn.commit()
