@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS batches (
   schedule_path TEXT,
   schedule_name TEXT,
   reserved INTEGER NOT NULL DEFAULT 0,
+  hidden INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

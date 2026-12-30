@@ -64,7 +64,10 @@ def _in_register_window(batch):
 
 
 def _accepts_registration(batch):
-    """開放中可報名；已額滿者於報名期間內（須設有截止日）仍可登記候補，由人員審核。"""
+    """開放中可報名；已額滿者於報名期間內（須設有截止日）仍可登記候補，由人員審核。
+    不公開的梯次不受理報名。"""
+    if batch["hidden"]:
+        return False
     if batch["status"] == "full" and not batch["register_end"]:
         return False
     return batch["status"] in ("open", "full") and _in_register_window(batch)

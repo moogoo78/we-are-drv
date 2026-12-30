@@ -776,6 +776,7 @@
                 <option value="full">已額滿</option><option value="closed">已結束</option>
               </select>
             </div>
+            <div class="rule-row"><div><div class="rule-title">不公開</div><div class="rule-desc">前台不顯示此梯次，也不受理報名；已報名學員仍可查詢進度</div></div><input type="checkbox" name="hidden" aria-label="不公開"></div>
             <div class="rule-row"><div><div class="rule-title">名額額滿自動關閉</div><div class="rule-desc">報名（審核中＋正取）人數達名額時自動改為「已額滿」；報名期間內仍可登記候補</div></div><input type="checkbox" name="auto_close"></div>
             <div class="msg" id="batch-form-msg"></div>
             <div style="margin-top:12px; text-align:right;"><button type="submit" class="btn btn-primary">建立梯次</button></div>
@@ -785,11 +786,11 @@
 
       <div class="card" style="margin-top:16px;">
         <div class="card-header"><h3>梯次與名額設定</h3></div>
-        <p class="section-desc">剩餘名額＝名額－保留名額－正取；待審核者不佔名額。保留名額人員錄取後，請將「保留名額」減 1，以免重複計算。</p>
+        <p class="section-desc">剩餘名額＝名額－保留名額－正取；待審核者不佔名額。保留名額人員錄取後，請將「保留名額」減 1，以免重複計算。勾選「不公開」的梯次不會出現在前台，也不受理報名；已報名學員仍可查詢進度與登入「我的防災士」。</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th style="white-space:nowrap;">梯次</th><th style="white-space:nowrap;">已報名</th><th style="white-space:nowrap;">正取</th><th style="white-space:nowrap;">備取</th><th style="white-space:nowrap;">剩餘名額</th><th style="white-space:nowrap;">名額</th><th style="white-space:nowrap;">保留名額</th><th style="white-space:nowrap;">狀態</th><th style="white-space:nowrap;">報名期間</th><th style="white-space:nowrap;">上課日期／每日時段</th><th style="white-space:nowrap;">期別</th><th style="white-space:nowrap;">報名資格</th><th style="white-space:nowrap;">額滿自動關閉</th></tr></thead>
-            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="13">載入中…</td></tr></tbody>
+            <thead><tr><th style="white-space:nowrap;">梯次</th><th style="white-space:nowrap;">已報名</th><th style="white-space:nowrap;">正取</th><th style="white-space:nowrap;">備取</th><th style="white-space:nowrap;">剩餘名額</th><th style="white-space:nowrap;">名額</th><th style="white-space:nowrap;">保留名額</th><th style="white-space:nowrap;">狀態</th><th style="white-space:nowrap;">不公開</th><th style="white-space:nowrap;">報名期間</th><th style="white-space:nowrap;">上課日期／每日時段</th><th style="white-space:nowrap;">期別</th><th style="white-space:nowrap;">報名資格</th><th style="white-space:nowrap;">額滿自動關閉</th></tr></thead>
+            <tbody id="batches-admin-body"><tr class="empty-row"><td colspan="14">載入中…</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -1031,13 +1032,14 @@
           <td><input type="number" min="1" value="${b.capacity}" style="width:80px;" data-batch-field="capacity" data-id="${b.id}" aria-label="${esc(b.name)} 名額"></td>
           <td><input type="number" min="0" value="${b.reserved}" style="width:80px;" data-batch-field="reserved" data-id="${b.id}" aria-label="${esc(b.name)} 保留名額"></td>
           <td><select data-batch-field="status" data-id="${b.id}">${statusOpts(b.status)}</select></td>
+          <td><input type="checkbox" data-batch-field="hidden" data-id="${b.id}" ${b.hidden ? 'checked' : ''} aria-label="${esc(b.name)} 不公開"></td>
           <td style="white-space:nowrap;"><input type="date" value="${esc(String(b.register_start || '').slice(0, 10))}" data-batch-field="register_start" data-id="${b.id}" aria-label="${esc(b.name)} 報名開始"> ～ <input type="date" value="${esc(String(b.register_end || '').slice(0, 10))}" data-batch-field="register_end" data-id="${b.id}" aria-label="${esc(b.name)} 報名截止"></td>
           <td style="white-space:nowrap;">${esc(b.start_date)} ～ ${esc(b.end_date)}<br><input type="time" value="${esc(b.class_start || '')}" data-batch-field="class_start" data-id="${b.id}" aria-label="${esc(b.name)} 上課時間"> ～ <input type="time" value="${esc(b.class_end || '')}" data-batch-field="class_end" data-id="${b.id}" aria-label="${esc(b.name)} 下課時間"></td>
           <td><input type="number" min="1" value="${esc(b.term_no ?? '')}" style="width:80px;" data-batch-field="term_no" data-id="${b.id}" aria-label="${esc(b.name)} 期別"></td>
           <td><input type="text" maxlength="200" value="${esc(b.eligibility || '')}" placeholder="${esc(site('eligibility', '年滿 18 歲、設籍基隆市'))}" data-batch-field="eligibility" data-id="${b.id}" aria-label="${esc(b.name)} 報名資格"></td>
           <td><input type="checkbox" data-batch-field="auto_close" data-id="${b.id}" ${b.auto_close ? 'checked' : ''} aria-label="額滿自動關閉"></td>
         </tr>`).join('')
-      : '<tr class="empty-row"><td colspan="13">尚無梯次</td></tr>';
+      : '<tr class="empty-row"><td colspan="14">尚無梯次</td></tr>';
   }
 
   $('batches-admin-body').addEventListener('change', async (e) => {
@@ -1056,6 +1058,7 @@
     setMsg('batch-form-msg', '');
     const payload = Object.fromEntries(new FormData(e.target).entries());
     payload.auto_close = e.target.elements.auto_close.checked;
+    payload.hidden = e.target.elements.hidden.checked;
     try {
       await apiFetch('/api/batches', { method: 'POST', body: JSON.stringify(payload) });
       e.target.reset();
@@ -1547,7 +1550,7 @@
   function renderScheduleFile() {
     const b = allBatches.find((x) => String(x.id) === $('course-batch').value);
     $('schedule-current').innerHTML = b && b.schedule_path
-      ? `目前：<a href="/api/public/batches/${b.id}/schedule" target="_blank" rel="noopener">${esc(b.schedule_name || '課表')}</a> <button type="button" class="btn" id="schedule-del">刪除</button>`
+      ? `目前：<a href="/api/public/batches/${b.id}/schedule" target="_blank" rel="noopener" ${b.hidden ? 'data-schedule-private' : ''}>${esc(b.schedule_name || '課表')}</a> <button type="button" class="btn" id="schedule-del">刪除</button>`
       : '尚未上傳';
   }
   $('course-batch').addEventListener('change', () => { setMsg('schedule-msg', ''); renderScheduleFile(); });
@@ -1564,6 +1567,13 @@
     } catch (err) { if (!quiet(err)) setMsg('schedule-msg', err.message); }
   });
   $('schedule-current').addEventListener('click', async (e) => {
+    // 不公開梯次的課表須帶 token 取得，改為下載
+    const link = e.target.closest('[data-schedule-private]');
+    if (link) {
+      e.preventDefault();
+      download(link.getAttribute('href'), link.textContent).catch((err) => { if (!quiet(err)) setMsg('schedule-msg', err.message); });
+      return;
+    }
     if (!e.target.closest('#schedule-del') || !confirm('確定刪除此梯次的課表檔案？')) return;
     try {
       await apiFetch(`/api/batches/${$('course-batch').value}/schedule`, { method: 'DELETE' });
@@ -1642,11 +1652,16 @@
       const data = await apiFetch('/api/admin/courses/photos');
       $('photos-grid').innerHTML = data.photos.length
         ? data.photos.map((p) => `<figure>
-            <img src="/api/public/photos/${p.id}" alt="${esc(p.caption || p.batch_name)}" loading="lazy">
+            <img ${p.hidden ? `data-private-src` : `src`}="/api/public/photos/${p.id}" alt="${esc(p.caption || p.batch_name)}" loading="lazy">
             <figcaption>${esc(p.batch_name)}${p.caption ? '・' + esc(p.caption) : ''}</figcaption>
             <button class="btn" data-photo-del="${p.id}">刪除</button>
           </figure>`).join('')
         : '<p class="note-flag">尚無課程照片</p>';
+      // 不公開梯次的照片須帶 token 取得
+      for (const img of document.querySelectorAll('#photos-grid [data-private-src]')) {
+        const res = await apiFetch(img.dataset.privateSrc, { raw: true });
+        img.src = URL.createObjectURL(await res.blob());
+      }
     } catch (err) { if (!quiet(err)) console.error(err); }
   }
   $('photo-form').addEventListener('submit', async (e) => {

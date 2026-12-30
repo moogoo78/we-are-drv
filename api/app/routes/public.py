@@ -1,8 +1,12 @@
-"""前台免登入 API：縣市設定、公告、課程時程、講師、講義、課程照片、行政區里別。"""
+"""前台免登入 API：縣市設定、公告、課程時程、講師、講義、課程照片、行政區里別。
+
+設為不公開（batches.hidden）的梯次，其時程、課表與照片不在此提供；學員仍可用教材連結下載。
+"""
 import json
 
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 
+from ..auth import is_staff_request
 from ..db import get_db
 from ..files import upload_path
 from ..geo import VILLAGES
@@ -66,7 +70,7 @@ def list_sessions():
             FROM course_sessions cs
             JOIN batches b ON b.id = cs.batch_id
             LEFT JOIN instructors i ON i.id = cs.instructor_id
-            {"WHERE cs.batch_id = ?" if batch_id else ""}
+            WHERE b.hidden = 0 {"AND cs.batch_id = ?" if batch_id else ""}
             ORDER BY b.start_date DESC, cs.session_date, cs.start_time""",
         (batch_id,) if batch_id else (),
     ).fetchall()
@@ -80,7 +84,8 @@ def list_instructors():
     conn = get_db()
     instructors = [dict(r) for r in conn.execute("SELECT id, name, title FROM instructors ORDER BY id").fetchall()]
     topics = conn.execute(
-        """SELECT DISTINCT instructor_id, topic FROM course_sessions WHERE instructor_id IS NOT NULL ORDER BY topic"""
+        """SELECT DISTINCT cs.instructor_id, cs.topic FROM course_sessions cs JOIN batches b ON b.id = cs.batch_id
+           WHERE cs.instructor_id IS NOT NULL AND b.hidden = 0 ORDER BY cs.topic"""
     ).fetchall()
     conn.close()
     by_instructor = {}
@@ -107,9 +112,9 @@ def _material_rows(conn, where, params):
 def get_schedule(batch_id):
     """完整課表檔（PDF／圖片），於瀏覽器直接開啟。"""
     conn = get_db()
-    row = conn.execute("SELECT schedule_path, schedule_name FROM batches WHERE id = ?", (batch_id,)).fetchone()
+    row = conn.execute("SELECT schedule_path, schedule_name, hidden FROM batches WHERE id = ?", (batch_id,)).fetchone()
     conn.close()
-    if not row or not row["schedule_path"]:
+    if not row or not row["schedule_path"] or (row["hidden"] and not is_staff_request()):
         return jsonify({"error": "此梯次尚未上傳課表"}), 404
     return send_from_directory(upload_path("schedules"), row["schedule_path"], download_name=row["schedule_name"])
 
@@ -156,7 +161,7 @@ def list_photos():
     rows = conn.execute(
         f"""SELECT p.id, p.batch_id, b.name AS batch_name, p.caption, p.created_at
             FROM course_photos p JOIN batches b ON b.id = p.batch_id
-            {"WHERE p.batch_id = ?" if batch_id else ""}
+            WHERE b.hidden = 0 {"AND p.batch_id = ?" if batch_id else ""}
             ORDER BY b.start_date DESC, p.created_at DESC""",
         (batch_id,) if batch_id else (),
     ).fetchall()
@@ -167,8 +172,10 @@ def list_photos():
 @public_bp.route("/photos/<int:photo_id>", methods=["GET"])
 def get_photo(photo_id):
     conn = get_db()
-    row = conn.execute("SELECT file_path FROM course_photos WHERE id = ?", (photo_id,)).fetchone()
+    row = conn.execute(
+        "SELECT p.file_path, b.hidden FROM course_photos p JOIN batches b ON b.id = p.batch_id WHERE p.id = ?", (photo_id,)
+    ).fetchone()
     conn.close()
-    if not row:
+    if not row or (row["hidden"] and not is_staff_request()):
         return "", 404
     return send_from_directory(upload_path("photos"), row["file_path"])

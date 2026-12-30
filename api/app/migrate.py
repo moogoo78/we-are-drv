@@ -37,6 +37,7 @@ ADDED_COLUMNS = {
         ("schedule_path", "TEXT"),
         ("schedule_name", "TEXT"),
         ("reserved", "INTEGER NOT NULL DEFAULT 0"),
+        ("hidden", "INTEGER NOT NULL DEFAULT 0"),
     ],
     "instructors": [
         ("signature_path", "TEXT"),
