@@ -24,7 +24,7 @@
 
 ```
 瀏覽器 ─▶ (Traefik, TLS) ─▶ web (nginx:alpine)
-                              ├─ 靜態頁面：index / register / status / my / news / courses / admin .html
+                              ├─ 靜態頁面：index（介紹頁）/ portal（報名系統首頁）/ register / status / my / news / courses / admin .html
                               └─ /api/*  ─▶ api (Flask + gunicorn)
                                               ├─ SQLite（volume: apidata）
                                               └─ 上傳檔案（volume: uploads）

@@ -1,6 +1,7 @@
 FROM nginxinc/nginx-unprivileged:alpine
 
 COPY index.html /usr/share/nginx/html/index.html
+COPY portal.html /usr/share/nginx/html/portal.html
 COPY admin.html /usr/share/nginx/html/admin.html
 COPY register.html /usr/share/nginx/html/register.html
 COPY status.html /usr/share/nginx/html/status.html

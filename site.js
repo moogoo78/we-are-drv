@@ -67,6 +67,19 @@ window.rocDate = function (iso) {
   return m && m[1] > 1911 ? `民國 ${m[1] - 1911} 年 ${Number(m[2])} 月 ${Number(m[3])} 日` : (iso || '');
 };
 
+// 梯次的報名狀態，介紹頁（/）與報名系統首頁（/portal）共用；判斷與 /register、API 一致：
+// open 開放中、waitlist 已額滿但可登記候補（須設有截止日）、upcoming 尚未開放、ended 已截止、full、closed
+window.taipeiToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+window.regState = function (b) {
+  const today = window.taipeiToday();
+  const rs = String(b.register_start || '').slice(0, 10), re = String(b.register_end || '').slice(0, 10);
+  if (b.status === 'full') return re && today <= re && (!rs || today >= rs) ? 'waitlist' : 'full';
+  if (b.status !== 'open') return b.status;
+  if (rs && today < rs) return 'upcoming';
+  if (re && today > re) return 'ended';
+  return 'open';
+};
+
 (function () {
   const DEFAULT_SITE_NAME = '基隆市防災士培訓報名系統';
   const s = window.SITE || null;
