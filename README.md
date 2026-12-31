@@ -94,6 +94,21 @@ pip install -r requirements.txt pytest
 JWT_SECRET=test pytest tests
 ```
 
+## 自動部署（GitHub Actions）
+
+合併至 `main` 後，`deploy.yml` 會執行測試、建置映像並推送至 GHCR；經核准後以 SSH 觸發伺服器上的 `scripts/deploy.sh`：備份資料庫、拉取映像、重啟並檢查，檢查失敗時自動換回先前的映像（資料庫不會自動還原）。未設定 `DEPLOY_ENABLED` 前只會推送映像，不會部署。
+
+啟用步驟：
+
+1. 於伺服器安裝腳本（腳本更新後須重新執行）：`install -m 755 scripts/deploy.sh /usr/local/sbin/drv-deploy`
+2. 建立專用 SSH 金鑰，並在 `authorized_keys` 限制只能執行該腳本：
+   `restrict,command="/usr/local/sbin/drv-deploy" ssh-ed25519 AAAA...`
+3. 在 GitHub 建立 `production` environment：設定核准者（Required reviewers），並限制只有 `main` 可部署
+4. 於該 environment 加入 secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_KNOWN_HOSTS`（`ssh-keyscan` 的輸出，請先核對指紋）
+5. 最後新增 repository variable `DEPLOY_ENABLED` = `true`
+
+回復舊版：在 Actions 手動執行 Deploy，輸入要部署的完整 commit SHA（須為已建置過映像的 `main` commit）。資料庫備份存於伺服器 `/var/backups/we-are-drv`，保留最近 14 份，內含個資；上傳檔案不在備份內。
+
 ## 移植到其他縣市
 
 所有縣市專屬內容（機關名稱、聯絡資訊、行政區與村里）都集中在 `api/app/sites/<名稱>.json`，不需改程式。步驟見 [PORTING.md](PORTING.md)。

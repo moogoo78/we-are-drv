@@ -1,0 +1,6 @@
+# Used by scripts/deploy.sh: run prebuilt images instead of building on the server.
+services:
+  web:
+    image: ${WEB_IMAGE:?}
+  api:
+    image: ${API_IMAGE:?}

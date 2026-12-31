@@ -1,0 +1,87 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA on main to redeploy (its images must already exist)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build and push images
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      WEB: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push
+        run: |
+          label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          docker build --label "$label" -t "$WEB:$GITHUB_SHA" .
+          docker build --label "$label" -t "$WEB-api:$GITHUB_SHA" api
+          docker push "$WEB:$GITHUB_SHA"
+          docker push "$WEB-api:$GITHUB_SHA"
+
+  deploy:
+    name: Deploy to production
+    needs: build
+    # Skipped until the server and the production environment are set up (see README).
+    # A manual run skips the build and reuses existing images.
+    if: >-
+      !cancelled() && vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (needs.build.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && needs.build.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production # required reviewers on this environment provide the approval step
+      url: https://drv.naturedb.org
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      packages: read
+    steps:
+      - name: Deploy over SSH
+        env:
+          SHA: ${{ inputs.sha || github.sha }}
+          TOKEN: ${{ github.token }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit SHA"; exit 1; }
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$TOKEN" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            "$SSH_USER@$HOST" "$SHA"
+      - name: Check the public site
+        run: |
+          for path in / /portal /api/batches; do
+            curl -fsS --retry 10 --retry-delay 3 --retry-all-errors -o /dev/null "https://drv.naturedb.org$path"
+          done
