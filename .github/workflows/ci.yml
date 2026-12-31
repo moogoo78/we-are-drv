@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12" # same as api/Dockerfile
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+      - run: pip install -r requirements.txt pytest
+        working-directory: api
+      - run: python -m pytest -q tests
+        working-directory: api
+        env:
+          JWT_SECRET: test
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Throwaway values for the temporary containers; not real credentials.
+      JWT_SECRET: ci-only-secret
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and start
+        run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Check pages and API through nginx
+        run: |
+          for path in / /portal /register /admin /api/batches; do
+            echo "GET $path"
+            curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null "http://127.0.0.1:8020$path"
+          done
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
